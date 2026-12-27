@@ -26,7 +26,7 @@ FORMS = {
 
 def grad_sway(y0, y1, v=1.0, pw=1.5):
     def f(A, box):
-        yy = np.arange(box[1], box[3]) / A.s
+        yy = np.arange(box[1], box[3]) / A.s - A.org[1]
         t = np.clip((yy - y0) / (y1 - y0), 0, 1) ** pw * v
         return np.repeat(t[:, None], box[2] - box[0], 1).astype(np.float32)
     return f

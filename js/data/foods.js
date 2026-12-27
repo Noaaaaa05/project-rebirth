@@ -13,7 +13,7 @@ export const MEAL_KINDS = { breakfast: { name: '朝食', icon: 'dawn' }, lunch: 
 // 夜食の候補。feel は性質の言葉だけで、数値や効能は書かない。
 // fill: 満たされやすさの目安(1〜3)。空腹度に合わせた並び替えに使う。
 export const NIGHT_FOODS = [
-  { id: 'egg', name: 'ゆで卵', feel: 'たんぱく質・すぐ食べられる', fill: 2, tag: 'p', where: 'both' },
+  { id: 'egg', name: 'ゆで卵', feel: 'たんぱく質・すぐに', fill: 2, tag: 'p', where: 'both' },
   { id: 'tofu', name: '温かい豆腐', feel: 'たんぱく質・やわらかい', fill: 2, tag: 'p', where: 'home' },
   { id: 'soup', name: 'みそ汁・スープ', feel: '温かい・ほっとする', fill: 1, tag: '', where: 'both' },
   { id: 'onigiri', name: 'おにぎり', feel: 'しっかり満たされる', fill: 3, tag: '', where: 'both' },

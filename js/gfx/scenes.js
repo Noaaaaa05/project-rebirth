@@ -191,7 +191,7 @@ export class BattleScene extends Scene {
     if (!this.st.light && (e.rage > 0 || e.charge > 0)) g.puppet(nm, ex - ew / 2 + this.ox, ey - eh / 2 + bob + this.oy, ew, eh, { mode: 1, t, emc: [1, 0.35, 0.15], a: (e.rage * 0.7 + e.charge) * e.a * (1 - e.dis) });
     g.puppet(nm, ex - ew / 2 + this.ox, ey - eh / 2 + bob + this.oy, ew, eh, eo);
     for (const s of this.sl) if (s.back) this.#slash(g, s);
-    const hh = H * 0.40, hw = hh * (1060 / 1240); const drawH = (x, y, s, o) => g.puppet(`hero/back${this.form}`, x - hw * s * 0.45 + this.ox, y - hh * s * 0.5 + this.oy, hw * s, hh * s, { t, sway: 0.016, breath: 0.004, em: 0.35 + 0.2 * Math.sin(t * 3), emc: rgb(ELEMENTS[this.elem].color), ...o });
+    const hh = H * 0.40, u = hh / 1240; /* 原画の画布: 体 1060×1240、余白 左170 右230 上70 */ const drawH = (x, y, s, o) => g.puppet(`hero/back${this.form}`, x - (1060 * 0.45 + 170) * u * s + this.ox, y - (620 + 70) * u * s + this.oy, 1460 * u * s, 1310 * u * s, { t, sway: 0.016, breath: 0.004, em: 0.35 + 0.2 * Math.sin(t * 3), emc: rgb(ELEMENTS[this.elem].color), ...o });
     for (const q of this.ghost) drawH(q.x, q.y, q.s, { a: (1 - q.t / 0.3) * 0.5, flash: 0.85, fc: [0.35, 0.65, 1] });
     const [hx, hy] = this.hc(); drawH(hx, hy, h.s, { a: h.a, flash: h.flash, fc: h.fc });
     for (const s of this.sl) if (!s.back) this.#slash(g, s);

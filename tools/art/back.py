@@ -8,7 +8,8 @@ from hero import fold, trim, grad_sway, FORMS
 import os, tempfile
 SC = os.environ.get('ART_PREVIEW', tempfile.gettempdir() + '/')
 
-W, H = 1060, 1240
+W, H = 1060, 1240  # 体の大きさの基準。剣先と翼が切れないよう、画布は左170・右230・上70だけ広い(js/gfx/scenes.js と合わせる)
+PAD_L, PAD_R, PAD_T = 170, 230, 70
 
 
 def back_hair(A):
@@ -39,7 +40,7 @@ def back_hair(A):
 def back(scale=.6, form=1):
     F = FORMS[form]
     T = F['trim']
-    A = Art(W, H, scale, line=2.2)
+    A = Art(W + PAD_L + PAD_R, H + PAD_T, scale, line=2.2, org=(PAD_L, PAD_T))
     sw = grad_sway(560, 1180, 1.0, 1.3)
     # 奥の腕(向かって左): 構えて前へ
     if F['wings']:

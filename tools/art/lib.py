@@ -180,7 +180,8 @@ class Light:
 class Art:
     """パーツを重ねていくキャンバス。座標は論理単位、scale で解像度を決める。"""
 
-    def __init__(self, w, h, scale=1.0, light=None, line=2.2):
+    def __init__(self, w, h, scale=1.0, light=None, line=2.2, org=(0, 0)):
+        self.org = org  # 論理座標の原点を、画布の左上からどれだけ内側に置くか
         self.w, self.h, self.s = w, h, scale
         self.W, self.H = int(round(w * scale)), int(round(h * scale))
         self.rgb = np.zeros((self.H, self.W, 3), np.float32)   # premultiplied
@@ -207,6 +208,7 @@ class Art:
         c.clear(skia.Color4f(0, 0, 0, 0))
         c.translate(-x0, -y0)
         c.scale(self.s, self.s)
+        c.translate(*self.org)
         c.concat(self.m)
         draw(c)
         arr = surf.toarray(colorType=skia.kRGBA_8888_ColorType).astype(np.float32) / 255
@@ -217,8 +219,9 @@ class Art:
     def _box(self, path, pad):
         pad = pad * max(1.0, self._k())
         b = self.T(path).getBounds()
-        x0 = max(0, int((b.left() - pad) * self.s)); y0 = max(0, int((b.top() - pad) * self.s))
-        x1 = min(self.W, int((b.right() + pad) * self.s) + 1); y1 = min(self.H, int((b.bottom() + pad) * self.s) + 1)
+        ox, oy = self.org
+        x0 = max(0, int((b.left() + ox - pad) * self.s)); y0 = max(0, int((b.top() + oy - pad) * self.s))
+        x1 = min(self.W, int((b.right() + ox + pad) * self.s) + 1); y1 = min(self.H, int((b.bottom() + oy + pad) * self.s) + 1)
         return (x0, y0, x1, y1) if x1 - x0 > 1 and y1 - y0 > 1 else None
 
     def over(self, box, col, a):
@@ -385,7 +388,7 @@ class Art:
     # -- 仕上げ
     def falloff(self, y0, y1, v, color=None, up=0.0):
         """縦方向の明暗。視線を上半身へ集め、足元には魔法陣の青を回す。"""
-        yy = np.arange(self.H) / self.s
+        yy = np.arange(self.H) / self.s - self.org[1]
         t = ss(y0, y1, yy)[:, None, None]
         base = self.rgb
         self.rgb = base * (1 - t * (1 - v))

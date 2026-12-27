@@ -180,3 +180,9 @@ test('セーブ: 古い形式に項目が増えても補われ、新しすぎる
   assert.equal(DEFAULTS.profile().height, null, '個人情報は初期値に入れない'); assert.deepEqual(DEFAULTS.profile().workdays, []);
   assert.notEqual(digest('abc'), digest('abd'));
 });
+
+test('公開用: sw.js が今のファイルと一致している(違えば npm run build:sw)', async () => {
+  const { readFile } = await import('node:fs/promises'); const { createHash } = await import('node:crypto'); const root = new URL('../', import.meta.url);
+  const list = JSON.parse((await readFile(new URL('sw.js', root), 'utf8')).match(/const FILES = (\{[\s\S]*?\});/)[1]);
+  for (const [f, h] of Object.entries(list)) assert.equal(createHash('sha256').update(await readFile(new URL(f, root))).digest('hex').slice(0, 10), h, f);
+});

@@ -39,7 +39,7 @@ function watch() {
   const tick = () => { if (document.hidden || !S.profile.ready) return; const d = today(); if (d !== app.day) { app.day = d; if (!['title', 'intro', 'battle'].includes(app.name)) { refresh(); greet(); } } else if (app.name === 'hunger' && !sheetOpen()) refresh(); };
   setInterval(tick, 30e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 200); }); addEventListener('pageshow', tick);
   new MutationObserver(() => { if ($('#app').dataset.on === 'home') greet(); }).observe($('#app'), { attributes: true, attributeFilter: ['data-on'] });
-  bus.on('replaced', () => { greeted = ''; }); addEventListener('pointerdown', unlock, { passive: true });
+  bus.on('replaced', () => { greeted = ''; }); for (const k of ['pointerdown', 'touchend', 'click']) addEventListener(k, unlock, { passive: true, capture: true }); // iOS は指を離した瞬間しか音の再開を許さない
   let warned = 0; bus.on('save-error', () => { if (Date.now() - warned < 8e3) return; warned = Date.now(); const n = toast('<b>保存できませんでした</b><span>端末の空き容量を確認してください。データはまだ画面の中に残っています</span>', { ic: 'info', cls: 'warn act', ms: 12e3, now: true }); const b = el('<button class="btn small">もう一度保存する</button>'); b.onclick = async () => { await retrySave(); }; n.append(b); });
   let wasErr = false; bus.on('saved', (s) => { if (s.error) wasErr = true; else if (wasErr) { wasErr = false; say('保存できた', 'shield'); } });
   const vv = window.visualViewport; if (vv) { const f = () => { const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop); document.documentElement.style.setProperty('--kb', kb > 80 ? `${kb}px` : '0px'); if (kb < 80) scrollTo(0, 0); }; vv.addEventListener('resize', f); vv.addEventListener('scroll', f); }
