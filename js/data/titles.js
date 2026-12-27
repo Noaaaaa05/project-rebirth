@@ -1,0 +1,40 @@
+// 称号。条件は累計だけを見る(連続記録・体重の増減は条件にしない)。hidden は達成まで伏せる。
+const h = (k, n) => (g) => (g.habits[k] ?? 0) >= n;
+export const TITLES = {
+  t_ash: { name: '灰の旅人', how: '旅をはじめる', test: () => true },
+  t_first: { name: '灯をともす者', how: '記録した日が累計3日', test: (g) => g.active >= 3 },
+  t_7: { name: '七夜の歩み', how: '記録した日が累計7日', test: (g) => g.active >= 7 },
+  t_14: { name: '壁を越えた者', how: '記録した日が累計14日', test: (g) => g.active >= 14 },
+  t_21: { name: '習慣の芽吹き', how: '記録した日が累計21日', test: (g) => g.active >= 21 },
+  t_30: { name: '月を満たす者', how: '記録した日が累計30日', test: (g) => g.active >= 30 },
+  t_90: { name: '季節を渡る者', how: '記録した日が累計90日', test: (g) => g.active >= 90 },
+  t_180: { name: '半天の星守', how: '記録した日が累計180日', test: (g) => g.active >= 180 },
+  t_365: { name: '一年の星空', how: '記録した日が累計365日', test: (g) => g.active >= 365 },
+  t_wolf: { name: '影を裂く者', how: '戦闘に累計10回勝利', test: (g) => g.count.win >= 10 },
+  t_elite: { name: '祈りを終わらせる者', how: '精鋭を撃破', test: (g) => g.count.elite >= 1 },
+  t_king: { name: '灰冠を継ぐ者', how: '灰冠の巨王を撃破', test: (g) => g.count.boss >= 1 },
+  t_100: { name: '百戦の剣', how: '戦闘に累計100回勝利', test: (g) => g.count.win >= 100 },
+  t_meal: { name: '食卓の記録者', how: '食事を記録した日が累計20日', test: h('meal', 20) },
+  t_water: { name: '泉の友', how: '水分の任務を累計20日', test: h('water', 20) },
+  t_walk: { name: '風の足跡', how: '歩いた日が累計20日', test: h('walk', 20) },
+  t_train: { name: '鋼を編む者', how: '体を動かした日が累計20日', test: h('train', 20) },
+  t_prep: { name: '夜営の達人', how: '夜食を累計10回準備', test: h('prep', 10) },
+  t_rest: { name: '休息の賢者', how: '休養の任務を累計10日', test: h('rest', 10) },
+  t_back: { name: '何度でも還る者', how: '離れたあとに旅を再開する', test: (g) => g.count.back >= 1, hidden: true },
+  t_fire: { name: '焚き火の語り部', how: '夜食を累計15回記録', test: (g) => g.count.night >= 15, hidden: true },
+  t_break: { name: '大技崩し', how: '敵の溜めを奥義で3回崩す', test: (g) => g.count.break >= 3, hidden: true },
+  t_chest: { name: '宝箱の匂いがわかる者', how: '宝箱を累計30個開ける', test: (g) => g.count.chest >= 30, hidden: true },
+};
+// 累計記念。体重や食事制限は条件に含めない。
+export const MILESTONES = [
+  { n: 1, name: 'はじまりの星', gold: 200, gem: 10, stone: 5 },
+  { n: 3, name: '三つ星', gold: 400, gem: 15, stone: 8 },
+  { n: 7, name: '小さな剣座', gold: 800, gem: 40, stone: 15, item: ['w_lamp', 'SR'] },
+  { n: 14, name: '灯火座', gold: 1500, gem: 60, stone: 25, item: ['a_lamp', 'SR'] },
+  { n: 21, name: '若木座', gold: 2200, gem: 80, stone: 35, item: ['c_tear', 'SSR'] },
+  { n: 30, name: '満月の環', gold: 3500, gem: 120, stone: 50, item: ['w_thunder', 'SSR'] },
+  { n: 60, name: '双翼座', gold: 6000, gem: 180, stone: 80, item: ['a_soul', 'SSR'] },
+  { n: 90, name: '季節の帆', gold: 9000, gem: 240, stone: 120, item: ['c_seal', 'UR'] },
+  { n: 180, name: '半天の王冠', gold: 20000, gem: 400, stone: 240, item: ['a_king', 'UR'] },
+  { n: 365, name: '黎明の大星座', gold: 50000, gem: 1000, stone: 500, item: ['w_king', 'UR'] },
+];
