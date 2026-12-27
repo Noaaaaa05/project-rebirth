@@ -13,6 +13,7 @@ export const DEFAULTS = {
   settings: () => ({ boundary: 4, difficulty: 'normal', gentle: false, restMode: false, sfx: 0.7, bgm: 0.35, light: false, skipFx: false, haptic: true, showWeight: true, autoSalvage: 'off' }),
   game: () => ({
     lv: 1, exp: 0, gold: 0, gem: 0, stone: 0, bless: 3, blessDay: '',
+    learned: [], legacySP: 0, rebirths: 0, gifts: [], pity: 0, pulls: [], collection: [],
     habits: {}, active: 0, lastActive: '', equip: { weapon: null, armor: null, acc: null },
     title: 't_ash', titles: ['t_ash'], cleared: {}, depth: 1, maxDepth: 1, form: 1, story: [],
     count: { battle: 0, win: 0, lose: 0, elite: 0, boss: 0, chest: 0, night: 0, prep: 0, back: 0, rest: 0, break: 0, ult: 0 },

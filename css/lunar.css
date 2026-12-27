@@ -1,0 +1,95 @@
+/* 星門と月夜の聖堂 */
+[data-on=title] #shade { background:linear-gradient(#03041675,transparent 43%,transparent 69%,#040619f5 99%) }
+.title .tstart { justify-content:start; padding-top:calc(var(--sat) + 3vh) }
+.title .press { position:absolute; bottom:calc(var(--sab) + 110px); width:88%; padding:13px; letter-spacing:.14em; background:linear-gradient(90deg,transparent,#070f2fea 25% 75%,transparent); border-block:1px solid; border-image:linear-gradient(90deg,transparent,#f5e4b7,transparent) 1 }
+.title .subt { color:#ffe9c1; font-size:clamp(14px,4vw,18px) }
+[data-on=home] #shade { background:linear-gradient(#05071b 12%,#060924 16.6%,transparent 23%,transparent 50%,#06091ce6 67%,#050711 95%) }
+.home .wing { gap:10px; top:calc(var(--sat) + 103px) }
+.home .wing.l { justify-items:start }
+.home .fact { background:linear-gradient(90deg,#070a1fe6 50%,transparent); padding:6px 9px; box-shadow:inset 2px 0 #95d9ff }
+.home .wing.r .fact { background:linear-gradient(-90deg,#070a1fea 50%,transparent) }
+.home .fact b { color:white; font-size:23px }
+.home .fact small { color:#e6eaff; font-size:12px }
+.home .orbit { position:relative; display:grid; place-items:center; width:76px; min-height:62px; padding:6px 0; gap:2px; color:#e7ecff; font:700 13px/1.25 var(--head); background:linear-gradient(125deg,#080b24f0,#12193edb); border-block:1px solid #99caf399; clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px) }
+.orbit .ic { color:#a0daff; width:26px; height:26px; filter:drop-shadow(0 0 6px #5188ff) }
+.orbit.gold .ic,.orbit.gold em,.home .who em { color:#ffdf9b }
+.orbit em { color:#91ddff; font:600 11px var(--body) }
+.home .quests { padding:0 9px 10px; border-block:1px solid #829ce65e; background:linear-gradient(105deg,#0e1435c9,#080b20ef) }
+.home .qh { padding-block:8px }
+.home .sortie { background:linear-gradient(100deg,#ffe8ae,#9bdfff 50%,#ffe8ae) }
+.home .sortie::before { background:linear-gradient(180deg,#d6eaff36,transparent 45%),linear-gradient(108deg,#154988,#343490 60%,#502e7e) }
+.home .soon { background:#080b24bf }
+@media(max-height:850px){
+ .home .wing { top:calc(var(--sat) + 83px); gap:5px }
+ .home .orbit { min-height:50px; padding:4px 0 }
+ .orbit .ic { width:21px; height:21px }
+ .home .fact { padding-block:3px }
+}
+@media(max-height:760px){
+ .home .wing { gap:4px; top:calc(var(--sat) + 76px) }
+ .home .orbit { min-height:43px; font-size:12px; grid-template-columns:auto auto; width:86px; padding:4px }
+ .orbit em { grid-column:1/-1 }
+ .orbit .ic { width:17px; height:17px }
+ .home .fact b { font-size:18px }
+ .home .fact small { font-size:11px }
+ .home .quests { padding-bottom:4px }
+ .home .qh { padding-block:3px }
+}
+.adventure .mapbg { background:linear-gradient(#101129ad,#050614 95%),url(../assets/bg/realm.webp) center top/cover }
+.map .path { background:linear-gradient(#08051e26,#0a103847),url(../assets/bg/realm.webp) center/cover }
+.map .p0 { stroke:#d9c8ff; filter:drop-shadow(0 1px 3px #030617) }
+.map .p1 { stroke:#ffdf94; stroke-width:4; filter:drop-shadow(0 0 5px #c6873b) }
+.map .nl { padding:6px 12px; background:#070b22dd; border-block:1px solid #a2cafe61 }
+.map .now .nl { color:#ffe09c; border-color:#ffdf9880 }
+.map .shut .nl { opacity:1 }
+
+/* 星図 */
+.board .sheet-b { display:flex; flex-direction:column; overflow:hidden; padding-bottom:0 }
+.branches { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-bottom:8px }
+.branches button,.lunar-row button,.boon { background:#0c1331; border:1px solid #435384; display:flex; align-items:center; justify-content:center; font-size:14px; gap:6px; min-height:43px; color:#c1d4ff }
+.branches [aria-pressed=true] { border-color:#e7cd94; color:#ffe6ae; background:linear-gradient(115deg,#493b57,#242e62) }
+.lunar-row { display:flex; align-items:center; gap:5px; margin-bottom:8px }
+.lunar-row b { flex:1; font-size:14px; color:#c8e8ff }
+.lunar-row button { min-height:38px; min-width:40px; padding-inline:6px }
+.sky-pan { overflow:auto; overscroll-behavior:contain; background:linear-gradient(#040e2fa6,#020623d4),url(../assets/bg/gate.webp) center/cover; border-top:1px solid #6780aa; flex:1; touch-action:pan-x pan-y }
+.sky-paper { margin:auto; position:relative }
+.sky-paper>svg { position:absolute; inset:0; width:100%; height:100%; stroke-width:2 }
+.sky-paper button { position:absolute; width:44px; height:44px; display:grid; place-items:center; border-radius:50%; transform:translate(-50%,-50%); background:radial-gradient(#182a62,#080e27); border:1px solid #7691cd; color:#91a7da }
+.sky-paper .open { color:#cff2ff; border-color:#a9eaff; box-shadow:0 0 17px #59bfff99; background:radial-gradient(#2279bb,#0b1246) }
+.sky-paper .known { background:#4e3650; color:#ffe1a4; border-color:#ffda94 }
+.sky-paper [aria-pressed=true] { outline:2px solid white; outline-offset:3px }
+.board .sheet-f { align-items:center; font-size:13px }
+.board .sheet-f div { flex:1 }
+.board .sheet-f b { color:var(--gold); font:700 17px var(--head) }
+.board .sheet-f small { font-size:11px; color:#b2ccff }
+.board .sheet-f .btn { flex:none; font-size:14px; padding-inline:12px }
+.ignite { animation:illuminate .6s }
+@keyframes illuminate { from { box-shadow:0 0 8px 16px white } }
+
+/* 月影召喚と転生 */
+.moon-banner { display:grid; place-items:center; padding:22px 8px; gap:7px; background:linear-gradient(#080b2955,#060928dd),url(../assets/bg/gate.webp) center 41%/cover; border-block:1px solid #8d9ed6; margin:14px 0; text-shadow:0 2px 7px #000 }
+.moon-banner img { width:128px; filter:drop-shadow(0 0 18px #60cfff) }
+.moon-banner b { font:700 23px var(--head); color:#ffe6b0 }
+.moon-banner p { display:flex; align-items:center; gap:6px; font-size:14px }
+.radiant { border-image:linear-gradient(90deg,#ff82b8,#ffe497,#80ffe5,#9876ff) 1; box-shadow:inset 0 0 35px #a886ff80 }
+.boon { width:100%; margin:9px 0; justify-content:start; padding:9px; font-size:13px }
+.boon em { margin-left:auto; color:var(--gold) }
+.altar-sheet .hint,.summons .hint { margin:16px 0; line-height:1.8 }
+.summons summary { padding:13px 6px; border-bottom:1px solid var(--line); color:#c2dfff; cursor:pointer }
+.summons details p { font-size:13px; margin:9px }
+.relics { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
+.relics div { padding:6px 2px; display:grid; justify-items:center; font-size:12px; background:#151a3c; border-top:1px solid var(--rar) }
+.relics div:only-child { grid-column:1/-1; font-size:16px }
+.relics img { width:58px }
+.relics div:only-child img { width:108px }
+.relics b { color:var(--rar) }
+.relics small { font-size:11px; color:var(--gold) }
+.reveal div { animation:unseal .55s both }
+.reveal div:nth-child(even) { animation-delay:.14s }
+@keyframes unseal { from { opacity:0; transform:translateY(12px); box-shadow:inset 0 0 55px var(--rar) } }
+.prized :is(.rSSR,.rUR) { animation:treasure 1.2s ease-out both }
+@keyframes treasure {
+  0% { filter:brightness(2.5); transform:scale(.8) }
+  40% { filter:brightness(1.6) drop-shadow(0 0 12px var(--r)); transform:scale(1.06) }
+  100% { filter:drop-shadow(0 0 4px var(--r)); transform:scale(1) }
+}

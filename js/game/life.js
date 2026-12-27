@@ -1,3 +1,4 @@
+import { bonuses } from './skills.js';
 // 現実の記録とゲームをつなぐ層。記録の保存・任務・報酬・復帰・休養を扱う。
 import { S, tx, today, bus } from '../core/store.js';
 import { uid, rng, clamp } from '../core/util.js';
@@ -69,7 +70,7 @@ export function achieve(t, key, day = today()) {
   if (S.ledger.has(k)) { checkTitles(t); return null; }
   S.game.habits[key] = (S.game.habits[key] ?? 0) + 1;
   const m = listed ? plan().mult : 0.4; const lv = S.game.lv;
-  const r = claim(t, k, { exp: scaleExp(h.exp * m, lv), gold: scaleGold(h.gold * m, lv), gem: listed ? h.gem ?? 0 : 0, stone: (h.stone ?? 0) + (listed ? 1 : 0), bless: 2 });
+  const r = claim(t, k, { exp: scaleExp(h.exp * m, lv) * (1 + bonuses().stats.xp), gold: scaleGold(h.gold * m, lv), gem: listed ? h.gem ?? 0 : 0, stone: (h.stone ?? 0) + (listed ? 1 : 0), bless: 2 });
   checkTitles(t);
   if (r) t.emit('habit', { key, reward: r, listed, first });
   return r;

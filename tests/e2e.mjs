@@ -102,7 +102,7 @@ G.habits = async () => {
 };
 // ---------------------------------------------------------------- 保存の失敗・多重起動・古いセーブ
 G.safety = async () => {
-  const D = await device({ time: '2027-01-09T20:00:00+09:00' }); const p = D.p; await begin(D); await D.settle(); await p.evaluate(() => { const o = IDBObjectStore.prototype.put; window.__fix = () => { IDBObjectStore.prototype.put = o; }; IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; }); await D.S(async () => { (await import('./js/game/life.js')).saveWeight({ day: '2027-01-09', kg: 71.4 }); }); await p.waitForSelector('.toast.warn'); ok((await p.textContent('.toast.warn')).includes('保存できませんでした'), '保存失敗を知らせる'); await p.evaluate(() => window.__fix()); await p.click('.toast.warn .btn'); await p.waitForTimeout(500); await p.reload(); await D.ready(); eq(await D.S(() => [...__game.S.weights.values()].map((w) => w.kg)), [71.4], '再保存で取り戻す'); D.errors.length = 0;
+  const D = await device({ dpr: 1, time: '2027-01-09T20:00:00+09:00' }); const p = D.p; await begin(D); await D.settle(); await p.evaluate(() => { const o = IDBObjectStore.prototype.put; window.__fix = () => { IDBObjectStore.prototype.put = o; }; IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; }); await D.S(async () => { (await import('./js/game/life.js')).saveWeight({ day: '2027-01-09', kg: 71.4 }); }); await p.waitForSelector('.toast.warn'); ok((await p.textContent('.toast.warn')).includes('保存できませんでした'), '保存失敗を知らせる'); await p.evaluate(() => window.__fix()); await p.click('.toast.warn .btn'); await p.waitForTimeout(500); await p.reload(); await D.ready(); eq(await D.S(() => [...__game.S.weights.values()].map((w) => w.kg)), [71.4], '再保存で取り戻す'); D.errors.length = 0;
   // 端末が描画の記憶を捨てたとき(背景から戻った直後の iPhone など)も絵が戻る
   await p.click('.tstart'); await p.waitForSelector('.home', { timeout: 20e3 }); await p.waitForTimeout(700); const art = async () => (await p.screenshot({ clip: { x: 120, y: 200, width: 200, height: 300 } })).length; const full = await art(); await p.evaluate(async () => { const c = document.querySelector('#stage'); const x = c.getContext('webgl2').getExtension('WEBGL_lose_context'); x.loseContext(); await new Promise((r) => setTimeout(r, 400)); x.restoreContext(); }); await p.waitForTimeout(900); const back = await art(); ok(full > 3e4 && back > full * 0.8, `描画が戻る ${full} → ${back}`); D.errors.splice(0, D.errors.length, ...D.errors.filter((e) => !/CONTEXT_LOST/.test(e)));
   const q = await D.page(); await D.open(q); await p.waitForSelector('.fatal', { timeout: 9000 }); ok((await p.textContent('.fatal')).includes('別の画面'), '古い画面を止める'); eq(await q.evaluate(() => __game.S.weights.size), 1, '新しい画面で続けられる'); await q.close();
@@ -147,9 +147,100 @@ for (const [k, [w, h, sat, sab]] of Object.entries(SIZES)) G['layout-' + k] = as
 };
 
 // ---------------------------------------------------------------- 実行
+// 旧版にない項目の補完と、新しい育成の一巡。端末内で書き出し・復元を行う。
+G.lunar = async () => {
+  const D = await device({time:'2027-01-10T12:00:00+09:00'});
+  const p = D.p;
+  const click = sel => p.click(sel);
+  const close = async () => { await click('.sheet-wrap.in .x'); await D.wait(320); };
+  await begin(D, {days:10});
+  await D.S(async () => {
+    const {dump} = await import('./js/core/store.js');
+    const {restore} = await import('./js/core/backup.js');
+    const old = dump(), game = old.kv.find(r => r.k === 'game').v;
+    for (const k of ['learned','legacySP','rebirths','gifts','pity','pulls','collection']) delete game[k];
+    game.lv = 30;
+    await restore(old);
+  });
+  await D.reload();
+  await click('.tstart');
+  await p.waitForSelector('.home');
+  const history = () => D.S(async () => {
+    const {weights,meals,days} = (await import('./js/core/store.js')).dump();
+    return {weights,meals,days};
+  });
+  const old = await history();
+  await click('[data-a=skills]');
+  eq(await p.locator('[data-node]').count(),35,'1系統35ノード');
+  await click('[data-zoom="1"]');
+  await click('[data-zoom="-1"]');
+  await click('[data-path="2"]');
+  await click('[data-learn]');
+  eq(await D.S(()=>__game.S.game.learned),[72],'精神力の核を解放');
+  await click('[data-reset]');
+  await click('.ask [data-v="1"]');
+  await D.wait(320);
+  await click('[data-path="0"]');
+  await click('[data-learn]');
+  await click('[data-node="1"]');
+  await click('[data-learn]');
+  await close();
+  const start = await snap(D);
+  await click('[data-a=summon]');
+  await click('[data-pool=acc]');
+  await click('[data-draw="1"]');
+  eq((await snap(D)).gem,start.gem,'初回無料');
+  await click('[data-pool=armor]');
+  await click('[data-draw="10"]');
+  eq(await p.locator('.relics div').count(),10,'10連の結果');
+  eq((await snap(D)).gem,start.gem-50,'宝石で10連');
+  for (const summary of await p.locator('summary').all()) {
+    await summary.click();
+    ok(await summary.evaluate(s=>s.parentNode.open),'召喚情報を開く');
+    await summary.click();
+  }
+  await click('[data-gear]');
+  await p.waitForSelector('.grow .grid');
+  await click('#nav [data-to=home]');
+  await click('[data-a=rebirth]');
+  await click('[data-reborn]');
+  await click('.ask [data-v="1"]');
+  await D.wait(320);
+  await click('[data-gift="0"]');
+  await click('.ask [data-v="1"]');
+  await D.wait(320);
+  await close();
+  eq(await history(),old,'転生後も記録が一致');
+  const summary = () => D.S(() => {
+    const g=__game.S.game;
+    return [g.lv,g.learned,g.rebirths,g.gifts,g.pulls.length,__game.S.items.size];
+  });
+  const expected = [1,[2,1],1,[0],11,start.items+11];
+  eq(await summary(),expected,'転生と装備の保持');
+  await D.S(async () => {
+    const {build,inspect,restore} = await import('./js/core/backup.js');
+    const saved = build();
+    (await import('./js/game/skills.js')).resetSkills();
+    await restore(inspect(saved).raw);
+  });
+  await D.reload();
+  eq(await summary(),expected,'再起動後の復元');
+  eq(await history(),old,'復元後も記録が一致');
+  await click('.tstart');
+  await p.waitForSelector('.home');
+  await D.go('battle',{id:1});
+  await p.waitForSelector('.battle .foeinfo .fn');
+  for (const speed of [2,3,4,1]) {
+    await click('[data-a=bspeed]');
+    eq(await D.S(()=>__game.S.game.speed),speed,'速度変更');
+  }
+  clean(D);
+  await D.close();
+};
+
 const want = process.argv.slice(2);
 if (want.length === 1 && G[want[0]]) {
   const t = Date.now(); try { await G[want[0]](); } catch (e) { bad.push(e.message); console.log('  NG 中断: ' + e.message.split('\n').slice(0, 6).join('\n     ') + '\n     ' + (e.stack.split('\n').find((l) => l.includes('e2e.mjs')) ?? '')); } console.log(`${bad.length ? '×' : '○'} ${want[0]}  ${n}項目 ${bad.length ? `不合格${bad.length}` : '合格'}  ${((Date.now() - t) / 1000).toFixed(1)}秒`); process.exit(bad.length ? 1 : 0);
 } else {
-  const q = want.length ? want : Object.keys(G); let fail = 0; await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, async () => { for (let k; (k = q.shift());) { const c = spawn(process.execPath, [me, k], { stdio: ['ignore', 'pipe', 'inherit'] }); let o = ''; c.stdout.on('data', (d) => { o += d; }); const f = await new Promise((r) => c.on('close', (x) => { process.stdout.write(o); r(x ? 1 : 0); })); fail += f; } })); console.log(fail ? `${fail}グループが不合格` : 'すべて合格'); process.exit(fail ? 1 : 0);
+  const q = want.length ? want : Object.keys(G); let fail = 0; await Promise.all(Array.from({ length: Math.min(Number(process.env.E2E_WORKERS) || 4, cpus().length) }, async () => { for (let k; (k = q.shift());) { const c = spawn(process.execPath, [me, k], { stdio: ['ignore', 'pipe', 'inherit'] }); let o = ''; c.stdout.on('data', (d) => { o += d; }); const f = await new Promise((r) => c.on('close', (x) => { process.stdout.write(o); r(x ? 1 : 0); })); fail += f; } })); console.log(fail ? `${fail}グループが不合格` : 'すべて合格'); process.exit(fail ? 1 : 0);
 }

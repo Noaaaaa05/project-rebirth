@@ -1,4 +1,4 @@
-// タイトル。目を閉じた主人公が、触れると目を開く。
+// 星門をくぐって物語を始める。
 import { $, el } from '../dom.js';
 import { app, register, go } from '../app.js';
 import { S } from '../../core/store.js';
@@ -16,7 +16,7 @@ register('title', {
       if (started) { app.stage.skipping = true; app.stage.scene.finishTweens(); return; }
       started = true; unlock(); applyVolume(); root.classList.add('awake'); setTimeout(() => sfx('awaken'), 620);
       if (S.settings.skipFx) app.stage.skipping = true;
-      await app.stage.scene.wake(); await app.stage.scene.wait(0.75); root.classList.add('bye'); await go(S.profile.ready ? 'home' : 'intro', { fresh: true });
+      await app.stage.scene.wake(); await app.stage.scene.wait(0.36); root.classList.add('bye'); await go(S.profile.ready ? 'home' : 'intro', { fresh: true });
     };
     const b = $('.timport', root); if (b) b.onclick = () => { unlock(); pickBackup(); };
   },

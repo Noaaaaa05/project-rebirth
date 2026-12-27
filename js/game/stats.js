@@ -1,3 +1,4 @@
+import { bonuses } from './skills.js';
 // 能力値と戦闘力。レベル・刻印(習慣の累計)・装備から毎回計算し直す。体重は一切使わない。
 import { HABITS, HABIT_KEYS } from '../data/habits.js';
 import { ITEMS, RARITY, SETS } from '../data/items.js';
@@ -39,6 +40,8 @@ export function calcStats(g = S.game, gear = equipped(g)) {
     for (const { k, v } of it.subs) add({ [k]: k === 'crit' || k === 'critd' ? v : v / 100 });
     const set = ITEMS[it.base].set; sets[set] = (sets[set] ?? 0) + 1;
   }
+  const { stats, ...passives } = bonuses(g);
+  add(stats);
   const active = [];
   for (const [k, n] of Object.entries(sets)) {
     if (n >= 2) { add(SETS[k].two); active.push([k, 2]); }
@@ -46,8 +49,8 @@ export function calcStats(g = S.game, gear = equipped(g)) {
   }
   // 刻印の総レベルと累計記念の星は、全能力をわずかに底上げし続ける(永続)
   const stars = MILESTONES.filter((m) => S.ledger?.has?.('mile/' + m.n)).length;
-  const all = 1 + marks * 0.004 + stars * 0.015;
-  const st = {};
+  const all = 1 + g.rebirths * 0.1 + marks * 0.004 + stars * 0.015;
+  const st = { ...passives };
   for (const s of ['hp', 'atk', 'def', 'agi', 'spi', 'luk']) st[s] = Math.round(base[s] * all * (1 + (pct[s] ?? 0)));
   st.crit = Math.min(75, 5 + st.luk * 0.12 + ex.crit);
   st.critd = 150 + ex.critd;

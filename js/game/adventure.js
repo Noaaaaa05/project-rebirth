@@ -1,3 +1,4 @@
+import { bonuses } from './skills.js';
 // 冒険: 段階の開放・戦闘の用意・結果の確定。
 import { S, tx } from '../core/store.js';
 import { uid, rng } from '../core/util.js';
@@ -40,6 +41,9 @@ export function settle(b) {
     const blessed = g.bless > 0; if (blessed) g.bless--;
     const k = (blessed ? 2 : 1) * (win ? 1 : 0.35) * (st.boss ? 2.2 : st.elite ? 1.5 : 1) * (0.7 + 0.3 * st.waves.length);
     const base = { exp: scaleExp(11, lv) * k, gold: Math.round((18 + 5 * lv) * k), stone: win ? r.int(0, 2) + (st.elite ? 2 : 0) + (st.boss ? 4 : 0) : 0 };
+    const traits = bonuses();
+    base.gold = Math.round(base.gold * (1 + traits.stats.gold));
+    if (win) base.stone += traits.stones;
     const items = [];
     if (win) {
       g.count.win++;

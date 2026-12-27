@@ -186,3 +186,90 @@ test('公開用: sw.js が今のファイルと一致している(違えば npm 
   const list = JSON.parse((await readFile(new URL('sw.js', root), 'utf8')).match(/const FILES = (\{[\s\S]*?\});/)[1]);
   for (const [f, h] of Object.entries(list)) assert.equal(createHash('sha256').update(await readFile(new URL(f, root))).digest('hex').slice(0, 10), h, f);
 });
+
+import { nodes, points, learn, resetSkills, bonuses, rebirth, inherit } from '../js/game/skills.js';
+import { cost, summon, pool, rates } from '../js/game/summon.js';
+import { rng } from '../js/core/util.js';
+import { grant } from '../js/game/rewards.js';
+import { dump } from '../js/core/store.js';
+
+test('旧版のレベルからSPを計算し、全210ノードに分岐を辿って到達できる', () => {
+  fresh();
+  S.game = normalize({kv:[{k:'game', v:{lv:210, gem:13}}]}).game;
+  assert.equal(points(), 210);
+  assert.equal(S.game.gem,13);
+  assert.equal(nodes.length,210);
+  assert.equal(learn(7), false);
+  for (let i=0; i<210; i+=5) {
+    for (const j of [2,3,4,1,0]) assert.ok(learn(i+j));
+  }
+  assert.equal(points(),0);
+  assert.equal(learn(2),false);
+  const b = bonuses();
+  assert.ok(b.follow && b.evade && b.counter && b.startGauge === 35);
+  assert.ok(b.stats.critd > 30 && b.stats.guard > 0);
+  resetSkills();
+  assert.equal(points(),210);
+  assert.equal(bonuses().follow,false);
+});
+
+test('転生は任意。生活記録・称号・装備・SPを保持し恩恵は1PTごとに1つ', () => {
+  fresh();
+  assert.equal(rebirth(),false);
+  S.game.lv=30;
+  learn(2);
+  for (const k of ['weights','meals','days','items','ledger']) S[k].set('demo',{id:'demo'});
+  const before = dump(), sp = points();
+  assert.ok(rebirth());
+  assert.equal(rebirth(),false);
+  assert.equal(points(),sp);
+  assert.equal(S.game.lv,1);
+  assert.ok(inherit(0));
+  assert.equal(inherit(1),false);
+  const after = dump();
+  for (const k of Object.keys(before)) if (k !== 'kv') assert.deepEqual(before[k],after[k]);
+  const old = before.kv.find(r=>r.k==='game').v;
+  assert.deepEqual(S.game,{...old,lv:1,legacySP:29,rebirths:1,gifts:[0]});
+  assert.equal(tx(t => grant(t,{exp:20})).exp,23);
+});
+
+test('装備召喚は生活日ごとに1回無料。旧価格での連打と残高不足を拒否し天井を共有', () => {
+  fresh();
+  setClock('2027-01-01T01:30:00+09:00');
+  for (const s of ['weapon','armor','acc']) rates.forEach((v,i)=>assert.ok(pool(s,i).length));
+  assert.ok(Math.abs(rates.reduce((a,b)=>a+b,0)-100)<0.0001);
+  const r = rng('test');
+  r.weighted = () => 0;
+  assert.equal(cost(10),45);
+  assert.ok(summon('weapon',1,0,r));
+  assert.equal(summon('acc',1,0,r),null);
+  assert.equal(summon('acc',1,5,r),null);
+  assert.equal(S.items.size,1);
+  S.game.gem=95;
+  summon('armor',10,50,r);
+  for(let i=0;i<8;i++) summon('acc',1,5,r);
+  assert.equal(S.game.pity,19);
+  const last = summon('weapon',1,5,r)[0];
+  assert.ok(last.promoted);
+  assert.equal(last.item.rar,'SSR');
+  assert.equal(S.game.gem,0);
+  assert.equal(S.game.pity,0);
+  assert.equal(S.game.pulls.length,20);
+  assert.equal(S.game.stone,(20-S.game.collection.length)*2);
+  setClock('2027-01-01T04:00:00+09:00');
+  assert.equal(cost(1),0);
+});
+
+test('追撃、反撃での撃破、開幕奥義ゲージを戦闘計算に反映する', () => {
+  fresh();
+  S.game.lv=30;
+  for (const p of [0,1,2]) for (const j of [2,1,0,7]) assert.ok(learn(p*35+j));
+  const hero = {...calcStats(),lv:1};
+  const battle = new Battle(hero,[enemyStats('wolf',70)],'passive');
+  assert.equal(battle.h.gauge,35);
+  assert.ok(battle.step().some(e=>e.skill==='follow'));
+  battle.e.hp=1;
+  battle.e.atk=1;
+  assert.ok(battle.step().some(e=>e.skill==='counter'));
+  assert.equal(battle.over,'win');
+});

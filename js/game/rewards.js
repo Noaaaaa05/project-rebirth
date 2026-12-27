@@ -15,7 +15,7 @@ export function claim(t, key, r = {}) {
 }
 export function grant(t, r = {}) {
   const g = S.game;
-  const out = { exp: Math.round(r.exp ?? 0), gold: Math.round(r.gold ?? 0), gem: r.gem ?? 0, stone: r.stone ?? 0, bless: r.bless ?? 0, items: r.items ?? [], from: g.lv, to: g.lv };
+  const out = { exp: Math.round((r.exp ?? 0) * (1 + g.rebirths * 0.15)), gold: Math.round(r.gold ?? 0), gem: r.gem ?? 0, stone: r.stone ?? 0, bless: r.bless ?? 0, items: r.items ?? [], from: g.lv, to: g.lv };
   g.gold += out.gold; g.gem += out.gem; g.stone += out.stone; g.bless += out.bless; g.exp += out.exp;
   while (g.exp >= needExp(g.lv)) { g.exp -= needExp(g.lv); g.lv++; }
   out.to = g.lv;

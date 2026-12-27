@@ -21,6 +21,7 @@ const T = {
   stats() {
     const g = S.game, s = calcStats(); const nr = RANKS.find(([l]) => l > g.lv);
     return `<div class="lead2"><p><small>レベル</small><b class="num">${fmt(g.lv)}</b></p><p><small>ランク</small><b class="rank">${rankOf(g.lv)}</b></p><p><small>戦闘力</small><b class="num">${fmt(s.power)}</b></p></div><div class="xpline">${bar(g.exp, needExp(g.lv), 'exp', '経験値')}<small>次のレベルまで <span class="num">${fmt(needExp(g.lv) - g.exp)}</span>${nr ? `　Lv${nr[0]}でランク${nr[1]}` : ''}</small></div>
+      <div class="branches"><button data-a="skills">スキル</button><button data-a="summon">装備ガチャ</button><button data-a="rebirth">転生</button></div>
       <dl class="stats cols">${Object.keys(STATS).map((k) => `<div><dt>${STATS[k].name}</dt><dd class="num">${statVal(k, s[k])}</dd></div>`).join('')}<div><dt>武器の属性</dt><dd>${elem(s.elem)}</dd></div><div><dt>刻印の合計</dt><dd>Lv<span class="num">${s.marks}</span></dd></div></dl><p class="hint">刻印と累計の記念は、全能力を少しずつ底上げします。体重の増減は能力に影響しません。</p>
       ${h2('姿の覚醒')}<ol class="forms">${Object.entries(FORMS).map(([k, f]) => `<li class="${+k <= g.form ? 'got' : ''} ${+k === g.form ? 'cur' : ''}"><i>${icon(+k <= g.form ? 'star' : 'lock')}</i><span><b>${+k <= g.form + 1 ? f.name : '？？？'}</b><small>${+k === g.form ? '今の姿' : +k < g.form ? '覚醒済み' : f.need}</small></span></li>`).join('')}</ol>`;
   },

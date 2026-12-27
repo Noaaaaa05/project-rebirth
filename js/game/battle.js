@@ -21,7 +21,7 @@ export const ULT = '黎明一閃';
 export class Battle {
   constructor(hero, waves, seed, { auto = true } = {}) {
     this.r = rng(seed); this.auto = auto; this.waves = waves; this.w = 0; this.turn = 0; this.over = null; this.wantUlt = false;
-    this.h = { ...hero, maxHp: hero.hp, st: {}, gauge: 0, cd: {}, t: 0, hero: true };
+    this.h = { ...hero, maxHp: hero.hp, st: {}, gauge: hero.startGauge ?? 0, cd: {}, t: 0, hero: true };
     this.stats = { dealt: 0, taken: 0, crits: 0, breaks: 0, ults: 0 };
     this.#spawn();
   }
@@ -38,7 +38,7 @@ export class Battle {
     }
     if (a.st.freeze) { a.st.freeze--; ev.push({ type: 'frozen', who: a.hero ? 'h' : 'e' }); return this.#tick(a, ev); }
     a.hero ? this.#hero(a, b, ev) : this.#enemy(a, b, ev);
-    if (!this.#dead(b, ev)) this.#tick(a, ev);
+    if (!this.#dead(b, ev) && !this.#dead(a, ev)) this.#tick(a, ev);
     if (this.turn > 400 && !this.over) { this.over = 'lose'; ev.push({ type: 'lose' }); } // 決着がつかないときの保険
     return ev;
   }
@@ -72,7 +72,9 @@ export class Battle {
     }
     if (has('multi')) { use('multi'); for (let i = 0; i < 3 && b.hp > 0; i++) this.#hit(a, b, 0.75, ev, { skill: 'multi', name: '残影連斬', i, n: 3 }); this.#element(a, b, ev, 0.45); return; }
     if (has('flash')) { use('flash'); this.#hit(a, b, 1.75, ev, { skill: 'flash', name: '蒼閃' }); this.#element(a, b, ev, 0.35); return; }
-    this.#hit(a, b, 1, ev, { skill: 'slash' }); this.#element(a, b, ev, 0.12);
+    this.#hit(a, b, 1, ev, { skill: 'slash' });
+    if (a.follow && b.hp > 0) this.#hit(a, b, 0.6, ev, { skill: 'follow', name: '残月・追撃' });
+    this.#element(a, b, ev, 0.12);
   }
   #element(a, b, ev, p) { if (b.hp <= 0) return; const k = { fire: 'burn', ice: 'freeze', thunder: 'shock' }[a.elem]; if (k) this.#afflict(b, k, k === 'freeze' ? 1 : 3, p, ev); }
   #enemy(a, b, ev) {
@@ -87,7 +89,9 @@ export class Battle {
     if (sp && a.special === 'curse') {
       const v = Math.round(a.maxHp * 0.06); a.hp = Math.min(a.maxHp, a.hp + v); this.#hit(a, b, 1.35, ev, { skill: 'cast', name: a.skill }); ev.push({ type: 'eheal', v, hp: a.hp }); return;
     }
-    this.#hit(a, b, 1, ev, { skill: 'claw' });
+    if (b.evade && this.r() < 0.2) ev.push({ type: 'evade' });
+    else this.#hit(a, b, 1, ev, { skill: 'claw' });
+    if (b.counter && b.hp > 0) this.#hit(b, a, 0.7, ev, { skill: 'counter', name: '返し刃' });
   }
   #dead(u, ev) {
     if (u.hp > 0) return false;

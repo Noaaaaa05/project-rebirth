@@ -15,6 +15,10 @@ import { runeState } from '../sheets/habit.js';
 import { diffDays, fmtDay } from '../../core/time.js';
 import { toast } from '../show.js';
 
+import { points } from '../../game/skills.js';
+import { cost } from '../../game/summon.js';
+import '../sheets/lunar.js';
+
 let pw = 0;
 const nextGoal = (w) => { const p = S.profile; if (!w) return p.goal1 ?? p.goal2; return p.goal1 && w > p.goal1 ? p.goal1 : p.goal2 ?? p.goal1; };
 export { nextGoal };
@@ -24,8 +28,12 @@ function view() {
       <button class="me" data-a="nav" data-to="grow" aria-label="${esc(S.profile.name)} レベル${g.lv} 育成を開く"><span class="lv"><small>Lv</small><b class="num">${g.lv}</b></span><span class="who"><em>${TITLES[g.title].name}</em><strong style="--fs:${[...S.profile.name].length > 10 ? 11 : [...S.profile.name].length > 7 ? 14.5 : 18}px">${esc(S.profile.name)}</strong><span class="xp">${bar(g.exp, need, 'exp', '経験値')}<small>次まで <span class="num">${fmt(need - g.exp)}</span></small></span></span></button>
       ${purse()}
     </header>
-    <div class="wing l"><button class="fact" data-a="nav" data-to="records"><small>現在の体重</small><b><span class="num">${w ? (show ? kg(w.kg) : '＊＊') : '—'}</span><i>kg</i></b><small>目標 <span class="num">${goal ? (show ? kg(goal) : '＊＊') : '—'}</span>kg</small></button></div>
-    <div class="wing r"><button class="fact" data-a="growTab" data-k="stats"><small>戦闘力</small><b class="pwv"><span class="num">${fmt(s.power)}</span></b><small>ランク <span class="rank">${rankOf(g.lv)}</span></small></button><button class="fact sky ${open ? 'ready' : ''}" data-a="growTab" data-k="sky"><small>累計の星空</small><b><span class="num">${g.active}</span><i>日</i></b><small>${open ? '記念の報酬あり' : nm ? `あと${nm.n - g.active}日で${nm.name}` : 'すべての星座がそろった'}</small></button></div>
+    <div class="wing l"><button class="fact" data-a="nav" data-to="records"><small>現在の体重</small><b><span class="num">${w ? (show ? kg(w.kg) : '＊＊') : '—'}</span><i>kg</i></b><small>目標 <span class="num">${goal ? (show ? kg(goal) : '＊＊') : '—'}</span>kg</small></button>
+      <button class="orbit gold" data-a="summon">${icon('gem')}装備ガチャ${!cost(1) ? '<em>無料</em>' : ''}</button>
+      <button class="orbit" data-a="skills">${icon('grow')}スキル<em>${points()} SP</em></button></div>
+    <div class="wing r"><button class="fact" data-a="growTab" data-k="stats"><small>戦闘力</small><b class="pwv"><span class="num">${fmt(s.power)}</span></b><small>ランク <span class="rank">${rankOf(g.lv)}</span></small></button><button class="fact sky ${open ? 'ready' : ''}" data-a="growTab" data-k="sky"><small>累計活動</small><b><span class="num">${g.active}</span><i>日</i></b><small>${open ? '記念の報酬あり' : nm ? `あと${nm.n - g.active}日で${nm.name}` : 'すべての星座がそろった'}</small></button>
+      <button class="orbit" data-a="rebirth">${icon('swap')}転生</button>
+      <button class="orbit gold" data-a="growTab" data-k="titles">${icon('star')}称号</button></div>
     <div class="low">
       ${wait > 0 ? `<p class="soon">旅立ちの日 ${fmtDay(S.profile.startDay)} まであと<b class="num">${wait}</b>日。今日から遊べます</p>` : S.settings.restMode ? '<p class="soon">休養モード中。ゆっくりで大丈夫です</p>' : ''}
       <section class="quests" aria-label="今日の任務"><button class="qh" data-a="missions"><b>今日の任務</b><span class="num">${doneCount(d)}/${d.list.length}</span><em>${DAY_TYPES[d.type].name}${icon('right')}</em></button>

@@ -29,6 +29,7 @@ async function play(ev, root, sc) {
   switch (ev.type) {
     case 'hit': if (ev.by === 'h') { if (ev.skill === 'ult') break; if (ev.i === 0 && ev.name) { call(root, ev.name); sfx(ev.skill === 'flash' ? 'cast' : 'slash'); } const p = sc.heroHit(ev, ev.skill === 'flash'); setTimeout(() => { sfx(ev.crit ? 'crit' : 'slash'); if (ev.crit) buzz(14); }, 110 / sc.speed); await p; setBar(root, '.ehp', ev.hp, b.cur.maxHp); } else { if (ev.i === 0 && ev.name) call(root, ev.name, 'foe'); const p = sc.enemyHit(ev); setTimeout(() => { sfx(ev.skill === 'heavy' ? 'heavy' : 'hit'); buzz(ev.skill === 'heavy' ? 40 : 8); }, 120 / sc.speed); await p; setBar(root, '.hhp', ev.hp, b.h.maxHp); $('.hpn', root).textContent = `${fmt(ev.hp)} / ${fmt(b.h.maxHp)}`; } break;
     case 'ult': { call(root, ev.name, 'ultc'); sfx('cutin'); setTimeout(() => { sfx('ult'); buzz([30, 30, 80]); }, 1500 / sc.speed); await sc.ult(b.ultHit); setBar(root, '.ehp', b.ultHit.hp, b.cur.maxHp); break; }
+    case 'evade': call(root, '風渡り・回避'); await sc.wait(0.22); break;
     case 'break': sfx('break'); call(root, '大技を崩した', 'brk'); sc.charge(false); $('.warnc', root).hidden = true; await sc.wait(0.35); break;
     case 'charge': sfx('charge'); $('.warnc', root).hidden = false; $('.warnc span', root).textContent = `${ev.name}を溜めている`; await sc.charge(true); await sc.wait(0.35); break;
     case 'phase': sfx('heavy'); call(root, '王の火が燃え上がる', 'foe'); await sc.phase(); break;
@@ -61,7 +62,7 @@ async function finish(root, id) {
     ${win ? '' : `<p class="lead">失ったものはありません。${calcStats().power < recommend(r.stage, r.depth) ? '装備の強化や今日の任務で力をつけて、また挑みましょう。' : 'あと少しでした。大技の溜めに奥義を合わせると有利になります。'}</p>`}
     <div class="xpb"><span>Lv <b class="num">${S.game.lv}</b>${S.game.lv > g0.lv ? '<em>レベルアップ</em>' : ''}</span>${bar(S.game.exp, need, 'exp', '経験値')}</div>
     ${rewards(tot, true)}${r.blessed ? `<p class="bl">${icon('bless')}加護で報酬が2倍（残り${S.game.bless}）</p>` : ''}${r.reward.melted ? `<p class="bl">${icon('stone')}低レアリティの装備を自動で分解した</p>` : ''}
-    ${items.length ? `<div class="loot">${items.map((i) => tile(i, 'lootItem')).join('')}</div>` : ''}<p class="stat">与えたダメージ <b class="num">${fmt(r.stats.dealt)}</b>　会心 <b class="num">${r.stats.crits}</b>回${r.stats.breaks ? `　大技崩し <b class="num">${r.stats.breaks}</b>回` : ''}</p>
+    ${items.length ? `<div class="loot ${S.settings.light || S.settings.skipFx ? '' : 'prized'}">${items.map((i) => tile(i, 'lootItem')).join('')}</div>` : ''}<p class="stat">与えたダメージ <b class="num">${fmt(r.stats.dealt)}</b>　会心 <b class="num">${r.stats.crits}</b>回${r.stats.breaks ? `　大技崩し <b class="num">${r.stats.breaks}</b>回` : ''}</p>
     <div class="rf">${next ? `<button class="btn main wide" data-r="next">第${next}階へ進む</button>` : ''}<button class="btn ${next ? 'ghost' : 'main'}" data-r="again">もう一度挑む</button>${win ? '' : '<button class="btn ghost" data-r="grow">育成する</button>'}<button class="btn ghost" data-r="map">地図へ戻る</button></div></div></div>`);
   root.append(n); void n.offsetWidth; n.classList.add('in'); const best = items.reduce((m, i) => Math.max(m, RARITY_KEYS.indexOf(i.rar)), -1); if (best >= 3) setTimeout(() => sfx('rare'), 600);
   n.addEventListener('click', async (e) => { const t = e.target.closest('[data-r]'); if (!t || n.dataset.done) return; n.dataset.done = 1; sfx('tap'); const to = { next: ['battle', { id: next }], again: ['battle', { id: r.stage.id }], grow: ['grow', { tab: 'gear' }], map: ['adventure'] }[t.dataset.r]; await go(...to); });
@@ -74,7 +75,7 @@ register('battle', {
   mount(root) { quit = false; pause(); const id = ++run; (async () => { await new Promise((r) => { const f = () => (app.stage.name === 'battle' && app.stage.fade < 0.5 && app.stage.scene.e ? r() : setTimeout(f, 40)); f(); }); if (run === id) await loop(root, id); })().catch((e) => { console.error(e); if (run === id && b && !b.over) { b.finish(); finish(root, id); } }); },
   leave() { run++; quit = true; app.stage.skipping = false; setTimeout(resume, 350); },
 });
-on('bspeed', (btn) => { const v = S.game.speed >= 2 ? 1 : 2; tx((t) => { S.game.speed = v; t.kv('game'); }); app.stage.scene.speed = v; $('b', btn).textContent = `×${v}`; });
+on('bspeed', (btn) => { const v = S.game.speed % 4 + 1; tx((t) => { S.game.speed = v; t.kv('game'); }); app.stage.scene.speed = v; $('b', btn).textContent = `×${v}`; });
 on('bauto', (btn) => { b.auto = !b.auto; tx((t) => { S.game.auto = b.auto; t.kv('game'); }); btn.setAttribute('aria-pressed', b.auto); btn.innerHTML = `奥義 ${b.auto ? '自動' : '手動'}`; hero(app.screen.root); });
 on('bult', () => { if (b && !b.over && b.ultReady) { b.wantUlt = true; say('次の行動で奥義を放つ', 'power', true); } });
 on('bskip', () => { if (!b || b.over && $('.result', app.screen.root)) return; const id = ++run; b.finish(); app.stage.skipping = true; app.stage.scene.finishTweens(); const sc = app.stage.scene; sc.setEnemy(b.e.key); if (b.over === 'win') sc.e.a = 0; finish(app.screen.root, id); });

@@ -20,8 +20,16 @@ void main(){
     float s=0.; for(int i=0;i<6;i++){ float r=float(i)*1.047; s+=al(q+vec2(cos(r),sin(r))*.018); } s/=6.;
     s*=.35+.9*n(p*vec2(14.,9.)+vec2(1.,t*3.)); s*=1.-al(p)*.75; o=vec4(emc*s*k.a,0.); return; }
   float s=texture(map,p).r;
+  // 月夜の肖像は顔と背景を固定し、髪・肩・外套だけを動かす。
+  if(mode==2){
+    float edge=abs(p.x-.5);
+    float hair=1.-smoothstep(.55,1.,length((p-vec2(.45,.105))/vec2(.21,.063)));
+    float coat=smoothstep(.2,.42,p.y)*smoothstep(.18,.37,edge);
+    s=max(hair,coat);
+    p.y+=breath*sin(t*1.55)*smoothstep(.17,.27,p.y)*(1.-smoothstep(.38,.65,p.y))*(1.-smoothstep(.19,.42,edge));
+  }
   float w=sin(t*1.25+p.y*7.+p.x*3.)*.62+sin(t*2.3+p.y*12.-p.x*4.)*.38;
-  p.x+=s*w*sway; p.y+=s*cos(t*1.1+p.x*9.)*sway*.3; p.y+=breath*sin(t*1.55)*smoothstep(.75,.18,p.y);
+  p.x+=s*w*sway; p.y+=s*cos(t*1.1+p.x*9.)*sway*.3; if(mode!=2) p.y+=breath*sin(t*1.55)*smoothstep(.75,.18,p.y);
   vec2 q=(p-box.xy)/box.zw; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){ o=vec4(0.); return; }
   vec4 c=texture(tex,q); float e=texture(map,p).g;
   c.rgb*=tint*(1.-dark*(1.-e*.8)); c.rgb+=emc*e*em*c.a;
@@ -125,7 +133,7 @@ export class GL {
   rect(x, y, w, h, c, a = 1, add = 0) { this.quad(this.white, x, y, w, h, { ax: 0, ay: 0, c, a, add }); }
   /** なびく立ち絵。x,y は左上、w,h は全体の大きさ。 */
   puppet(name, x, y, w, h, o = {}) {
-    const T = this.load(o.tex ?? name), M = this.load(name + '.map'); if (!T.ok || !M.ok || (o.a ?? 1) <= 0.002) return;
+    const T = this.load(o.tex ?? name), M = o.mode === 2 ? this.white : this.load(name + '.map'); if (!T.ok || !M.ok || (o.a ?? 1) <= 0.002) return;
     this.flush(); const gl = this.gl, { p, u } = this.pp; gl.useProgram(p);
     const m = o.mode === 1 ? 0.12 : 0.0;
     gl.uniform2f(u.view, this.w, this.h); gl.uniform1f(u.t, o.t ?? 0); gl.uniform1f(u.sway, o.sway ?? 0.012); gl.uniform1f(u.breath, o.breath ?? 0.0022); gl.uniform1f(u.flash, o.flash ?? 0); gl.uniform1f(u.dis, o.dis ?? 0);

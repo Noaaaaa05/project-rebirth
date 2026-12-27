@@ -4,9 +4,9 @@ import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 let port = 8200 + (process.pid % 700);
 /** 1つの端末(保存領域つき)を開く。safe-area は iPhone の値をまねる。 */
-export async function device({ w = 440, h = 956, dpr = 1, sat = 59, sab = 34, time = null, base = '/', query = '?dev', quiet = false } = {}) {
+export async function device({ w = 440, h = 956, dpr = Number(process.env.E2E_DPR) || 1, sat = 59, sab = 34, time = null, base = '/', query = '?dev', quiet = false } = {}) {
   const pt = port++; const D = { hook: null }; const server = await serve(pt, base, (p, body) => (D.hook ? D.hook(p, body) : body));
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: [...(process.env.E2E_SOFTWARE ? ['--disable-gpu-compositing'] : []), '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', acceptDownloads: true });
   const errors = []; const url = `http://localhost:${pt}${base}${query}`; Object.assign(D, { ctx, browser, errors, url, server });
   D.page = async () => {

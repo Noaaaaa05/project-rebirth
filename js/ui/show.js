@@ -48,10 +48,10 @@ async function onAltar(play, form = S.game.form) {
   }
 }
 export async function showLevelUp({ from, to }) {
-  if (S.settings.skipFx) { sfx('level'); toast(`<b>レベル ${to} になった</b><span>戦闘力 ${fmt(calcStats().power)}</span>`, { cls: 'gold', ic: 'power' }); return; }
+  if (S.settings.skipFx) { sfx('level'); toast(`<b>レベル ${to} になった　+${to-from} SP</b><span>戦闘力 ${fmt(calcStats().power)}</span>`, { cls: 'gold', ic: 'power' }); return; }
   await onAltar(async (sc, st) => {
     const a = calcStats({ ...S.game, lv: from }), b = calcStats({ ...S.game, lv: to }); sfx('level'); buzz([20, 60, 40]);
-    const fx = sc.levelUp(); const n = veil(`<div class="lvup"><h2>レベルアップ</h2><p class="lvn"><span class="num">${from}</span>${icon('right')}<b class="num">${to}</b></p><p class="pw">戦闘力 <b class="num">${fmt(a.power)}</b></p><ul>${['hp', 'atk', 'def', 'agi', 'spi', 'luk'].map((k) => `<li><span>${STATS[k].name}</span><b class="num">${fmt(b[k])}</b><em class="num">+${fmt(b[k] - a[k])}</em></li>`).join('')}</ul>${rankOf(from) !== rankOf(to) ? `<p class="rk">ランク ${rankOf(to)} に昇格</p>` : ''}<p class="tap">タップで進む</p></div>`, 'cine');
+    const fx = sc.levelUp(); const n = veil(`<div class="lvup"><h2>レベルアップ</h2><p>+${to-from} SP</p><p class="lvn"><span class="num">${from}</span>${icon('right')}<b class="num">${to}</b></p><p class="pw">戦闘力 <b class="num">${fmt(a.power)}</b></p><ul>${['hp', 'atk', 'def', 'agi', 'spi', 'luk'].map((k) => `<li><span>${STATS[k].name}</span><b class="num">${fmt(b[k])}</b><em class="num">+${fmt(b[k] - a[k])}</em></li>`).join('')}</ul>${rankOf(from) !== rankOf(to) ? `<p class="rk">ランク ${rankOf(to)} に昇格</p>` : ''}<p class="tap">タップで進む</p></div>`, 'cine');
     setTimeout(() => countUp($('.pw b', n), a.power, b.power, 900), 700);
     const quick = () => { if (performance.now() - t0 < 900) { st.skipping = true; sc.finishTweens(); } }; const t0 = performance.now(); n.addEventListener('click', quick, { once: true });
     await fx; await Promise.race([tapped(n), wait(12e3)]); await lift(n);
