@@ -15,21 +15,24 @@ import { STATS, RARITY, RARITY_KEYS, ITEMS } from '../data/items.js';
 import { STORY, FORMS } from '../data/world.js';
 import { chestState } from '../game/life.js';
 
-export function toast(html, { cls = '', ms = 2600, ic = '' } = {}) {
+let later = []; // 戦闘中に届いた知らせ。敵や体力を隠さないよう、終わってから出す
+export function toast(html, { cls = '', ms = 2600, ic = '', now = false } = {}) {
+  if (hold && !now && cls !== 'warn') { later.push([html, { cls, ms, ic }]); return null; }
   const n = el(`<div class="toast ${cls}">${ic ? icon(ic) : ''}<div>${html}</div></div>`); const box = $('#fx'); box.append(n);
   while (box.children.length > 3) box.firstElementChild.remove();
   setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, ms); return n;
 }
-export const say = (t, ic = 'check') => toast(`<b>${t}</b>`, { ic });
+export const say = (t, ic = 'check', now = false) => toast(`<b>${t}</b>`, { ic, now });
 export const warn = (t) => { sfx('error'); toast(`<b>${t}</b>`, { ic: 'info', cls: 'warn', ms: 3600 }); };
 
 // ------------------------------------------------------------------ 大きな演出は順番に、1つずつ
 const q = []; let running = false, hold = 0;
 export const enqueue = (fn) => { q.push(fn); pump(); };
-export const pause = () => { hold++; }; export const resume = () => { hold = Math.max(0, hold - 1); pump(); };
+export const enqueueFirst = (fn) => { q.unshift(fn); pump(); };
+export const pause = () => { hold++; $('#fx').replaceChildren(); }; export const resume = () => { hold = Math.max(0, hold - 1); if (hold) return; pump(); const l = later.slice(-6); later = []; l.forEach((a, i) => setTimeout(() => toast(...a), i * 700)); };
 export const idle = () => !running && !q.length;
 async function pump() {
-  if (running || hold) return; running = true;
+  if (running || hold) return; running = true; await wait(20); // 同じ操作で起きた演出が出そろってから、先頭のものを始める
   try { while (q.length && !hold) { while (sheetOpen()) await wait(120); await q.shift()(); } } catch (e) { console.error(e); } finally { running = false; }
 }
 /** 画面を覆う演出の入れ物。node を返し、タップで進む。 */

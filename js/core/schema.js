@@ -38,7 +38,7 @@ export function normalize(raw) {
 }
 export function migrate(raw) {
   const meta = raw.kv?.find((r) => r.k === 'meta');
-  let v = meta?.v?.schema ?? SCHEMA;
+  let v = meta?.v?.schema ?? 1;
   if (v > SCHEMA) throw Object.assign(new Error('このデータは新しいバージョンで作られています。アプリを更新してから読み込んでください'), { code: 'NEWER' });
   const from = v;
   while (v < SCHEMA) { MIGRATIONS[v + 1]?.(raw); v++; }

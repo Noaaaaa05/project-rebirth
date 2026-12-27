@@ -9,7 +9,7 @@ import { NIGHT_FOODS, PANTRY_IDEAS } from '../../data/foods.js';
 import { icon } from '../icons.js';
 import { esc } from '../../core/util.js';
 import { fmtDay } from '../../core/time.js';
-import { say, toast, showReward, warn, enqueue } from '../show.js';
+import { say, toast, showReward, warn, enqueueFirst } from '../show.js';
 import { weightSheet } from './weight.js';
 import { mealSheet } from './meal.js';
 import { go } from '../app.js';
@@ -45,7 +45,7 @@ export function missionSheet() {
   });
 }
 on('missions', () => { missionSheet(); });
-export function openChest() { const r = openDailyChest(); if (r) enqueue(() => showReward({ title: { wood: '宝箱を開けた', silver: '銀の宝箱を開けた', gold: '金の宝箱を開けた', star: '星の宝箱を開けた' }[r.tier], reward: r, chest: true, tier: r.tier })); }
+export function openChest() { const r = openDailyChest(); if (r) enqueueFirst(() => showReward({ title: { wood: '宝箱を開けた', silver: '銀の宝箱を開けた', gold: '金の宝箱を開けた', star: '星の宝箱を開けた' }[r.tier], reward: r, chest: true, tier: r.tier })); }
 on('chest', () => { chestState() === 'ready' ? openChest() : missionSheet(); });
 
 export function walkSheet() {

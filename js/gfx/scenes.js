@@ -105,7 +105,10 @@ export class HomeScene extends Scene {
     if (cam.sky < 0.98) {
       const show = 1 - cam.sky; const [fx, fy, z] = this.P(W / 2, this.foot);
       const pulse = 0.75 + 0.25 * Math.sin(t * 1.55); magic(g, fx, fy - 4 * z, W * 0.375 * z * (1 + P.ring * 0.25), t * (1 + P.ring * 5), show * (0.50 + 0.16 * pulse + P.ring * 0.4), c);
-      if (P.pillar > 0) { g.quad(g.load('fx/atlas'), fx, fy, W * 0.95 * z, H * 1.9, { uv: [0.02, 0.25, 0.23, 0.26], ay: 1, a: 0.55 * P.pillar, c, add: 1 }); g.quad(g.load('fx/atlas'), fx, fy, W * 0.4 * z, H * 1.9, { uv: [0.02, 0.25, 0.23, 0.26], ay: 1, a: 0.6 * P.pillar, c: [0.9, 0.97, 1], add: 1 }); }
+      if (P.pillar > 0) { // 光の柱。足元へ向かって薄くし、脚の間に白い塊が残らないようにする
+        const at = g.load('fx/atlas'), uv = [0.02, 0.25, 0.23, 0.26], n = 10, sh = H * 0.024 * z; const col = (y, h, k) => { g.quad(at, fx, y, W * 0.95 * z, h, { uv, ay: 1, a: 0.55 * P.pillar * k, c, add: 1 }); g.quad(at, fx, y, W * 0.4 * z, h, { uv, ay: 1, a: 0.6 * P.pillar * k * k, c: [0.9, 0.97, 1], add: 1 }); };
+        for (let i = 0; i < n; i++) col(fy - i * sh, sh, (i + 0.5) / n); col(fy - n * sh, H * 1.9, 1);
+      }
       const [x, y] = this.P(b.x, b.y); const w = b.w * z, h = b.h * z;
       g.fx(CELL.glow, x + (FRONT.cx / FRONT.w) * w, fy, w * 0.72, w * 0.16, { a: 0.55 * show, c: [0, 0.01, 0.05] });
       const au = (this.form - 1) * 0.16 + 0.12 * pulse + P.aura; const name = `hero/front${this.form}`;

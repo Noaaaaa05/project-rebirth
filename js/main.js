@@ -3,7 +3,7 @@ import { $, el, on } from './ui/dom.js';
 import { app, go, refresh } from './ui/app.js';
 import { Stage } from './gfx/stage.js';
 import { TitleScene, HomeScene, CampScene, BattleScene } from './gfx/scenes.js';
-import { S, bus, load, today, dailyKeep, retrySave, tx } from './core/store.js';
+import { S, bus, load, today, dailyKeep, retrySave, settled, tx } from './core/store.js';
 import { onOpen, markOffer } from './game/life.js';
 import { applyVolume, unlock, sfx } from './audio/sound.js';
 import { toast, warn, enqueue, showReward, say } from './ui/show.js';
@@ -40,7 +40,7 @@ function watch() {
   setInterval(tick, 30e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(tick, 200); }); addEventListener('pageshow', tick);
   new MutationObserver(() => { if ($('#app').dataset.on === 'home') greet(); }).observe($('#app'), { attributes: true, attributeFilter: ['data-on'] });
   bus.on('replaced', () => { greeted = ''; }); addEventListener('pointerdown', unlock, { passive: true });
-  let warned = 0; bus.on('save-error', () => { if (Date.now() - warned < 8e3) return; warned = Date.now(); const n = toast('<b>保存できませんでした</b><span>端末の空き容量を確認してください。データはまだ画面の中に残っています</span>', { ic: 'info', cls: 'warn act', ms: 12e3 }); const b = el('<button class="btn small">もう一度保存する</button>'); b.onclick = async () => { await retrySave(); }; n.append(b); });
+  let warned = 0; bus.on('save-error', () => { if (Date.now() - warned < 8e3) return; warned = Date.now(); const n = toast('<b>保存できませんでした</b><span>端末の空き容量を確認してください。データはまだ画面の中に残っています</span>', { ic: 'info', cls: 'warn act', ms: 12e3, now: true }); const b = el('<button class="btn small">もう一度保存する</button>'); b.onclick = async () => { await retrySave(); }; n.append(b); });
   let wasErr = false; bus.on('saved', (s) => { if (s.error) wasErr = true; else if (wasErr) { wasErr = false; say('保存できた', 'shield'); } });
   const vv = window.visualViewport; if (vv) { const f = () => { const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop); document.documentElement.style.setProperty('--kb', kb > 80 ? `${kb}px` : '0px'); if (kb < 80) scrollTo(0, 0); }; vv.addEventListener('resize', f); vv.addEventListener('scroll', f); }
   document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
@@ -48,9 +48,9 @@ function watch() {
   if ('BroadcastChannel' in window) { const ch = new BroadcastChannel('project-rebirth'); const id = Math.random(); ch.onmessage = (e) => { if (e.data?.open && e.data.id !== id && !$('.fatal')) { app.stage.hold(true); $('#layers').replaceChildren(); $('#ui').inert = true; fatal('別の画面でゲームを開きました', '記録を守るため、この画面は止めています。こちらで続けるときは開き直してください。'); } }; ch.postMessage({ open: true, id }); }
 }
 function worker() {
-  if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) return; const had = !!navigator.serviceWorker.controller; let reloading = false;
+  if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || new URLSearchParams(location.search).has('sw'))) return; let reloading = false;
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
-    const ready = (w) => { if (!had || !w) return; const n = toast('<b>新しい版が届いています</b><span>記録はそのまま引き継がれます</span>', { ic: 'star', cls: 'act', ms: 20e3 }); const b = el('<button class="btn small">更新する</button>'); b.onclick = () => { reloading = true; w.postMessage('skip'); }; n.append(b); };
+    const ready = (w) => { if (!w) return; const n = toast('<b>新しい版が届いています</b><span>記録はそのまま引き継がれます</span>', { ic: 'star', cls: 'act', ms: 20e3, now: true }); const b = el('<button class="btn small">更新する</button>'); b.onclick = async () => { b.disabled = true; await settled(); reloading = true; w.postMessage('skip'); }; n.append(b); };
     if (reg.waiting) ready(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ready(w); }); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   }).catch((e) => console.warn('オフラインの準備に失敗しました', e));

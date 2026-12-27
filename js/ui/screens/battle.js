@@ -76,7 +76,7 @@ register('battle', {
 });
 on('bspeed', (btn) => { const v = S.game.speed >= 2 ? 1 : 2; tx((t) => { S.game.speed = v; t.kv('game'); }); app.stage.scene.speed = v; $('b', btn).textContent = `×${v}`; });
 on('bauto', (btn) => { b.auto = !b.auto; tx((t) => { S.game.auto = b.auto; t.kv('game'); }); btn.setAttribute('aria-pressed', b.auto); btn.innerHTML = `奥義 ${b.auto ? '自動' : '手動'}`; hero(app.screen.root); });
-on('bult', () => { if (b && !b.over && b.ultReady) { b.wantUlt = true; say('次の行動で奥義を放つ', 'power'); } });
+on('bult', () => { if (b && !b.over && b.ultReady) { b.wantUlt = true; say('次の行動で奥義を放つ', 'power', true); } });
 on('bskip', () => { if (!b || b.over && $('.result', app.screen.root)) return; const id = ++run; b.finish(); app.stage.skipping = true; app.stage.scene.finishTweens(); const sc = app.stage.scene; sc.setEnemy(b.e.key); if (b.over === 'win') sc.e.a = 0; finish(app.screen.root, id); });
 on('bquit', () => { if (b?.over) return; quit = true; run++; go('adventure'); });
 on('lootItem', (btn, d) => { const it = S.items.get(d.id); if (!it) return; sheet({ title: itemName(it), cls: 'itemsheet', body: `<div class="ihead" style="--r:${RARITY[it.rar].color}"><img src="${itemImg(it.base)}" alt=""><div><b class="rarl">${it.rar}</b></div></div>${itemLines(it)}<p class="hint">装備や強化は「育成」の「装備」でできます。</p>` }); });

@@ -1,6 +1,6 @@
 // オフライン用。tools/build-sw.mjs が作るので、直接は書き換えない(元は tools/sw.template.js)。
 // ゲームのファイルだけを端末に置く。セーブデータ(IndexedDB)には一切触れない。
-const VERSION = '1.0.0-b7103455c3';
+const VERSION = '1.0.0-33b390ab92';
 const FILES = {
  "assets/bg/camp.webp": "bf31a2424d",
  "assets/bg/forest.webp": "6581ddcffc",
@@ -19,7 +19,7 @@ const FILES = {
  "assets/enemy/priest.webp": "861c1abbff",
  "assets/enemy/wolf.map.webp": "813d33da14",
  "assets/enemy/wolf.webp": "345c7e12d4",
- "assets/fonts/decol.woff2": "d68ae80806",
+ "assets/fonts/decol.woff2": "9c2bc73113",
  "assets/fonts/gotisch.woff2": "5f3afd27de",
  "assets/fx/atlas.webp": "af8565d56c",
  "assets/fx/circle_i.webp": "f2f3d18252",
@@ -82,7 +82,7 @@ const FILES = {
  "js/audio/sound.js": "20f4854818",
  "js/core/backup.js": "fc1ddc7898",
  "js/core/db.js": "4ac6eeea1a",
- "js/core/schema.js": "2301848e17",
+ "js/core/schema.js": "4d58f7ab47",
  "js/core/store.js": "deeb25f195",
  "js/core/time.js": "bc3bf74b98",
  "js/core/util.js": "e641923d9d",
@@ -99,10 +99,10 @@ const FILES = {
  "js/game/stats.js": "84a0d9383b",
  "js/gfx/gl.js": "2ac955fca1",
  "js/gfx/particles.js": "2b15805bf2",
- "js/gfx/scenes.js": "edfd4e65f9",
+ "js/gfx/scenes.js": "ee664d6dad",
  "js/gfx/sky.js": "631fc19942",
  "js/gfx/stage.js": "dc0d0e2557",
- "js/main.js": "4f2ed0bf01",
+ "js/main.js": "1e2ca9a37f",
  "js/ui/app.js": "3f0e7d5aed",
  "js/ui/chart.js": "68d8205c0c",
  "js/ui/controls.js": "ae5825b8ef",
@@ -111,8 +111,8 @@ const FILES = {
  "js/ui/parts.js": "1e07d508f7",
  "js/ui/save.js": "91ffe02c13",
  "js/ui/screens/adventure.js": "4830bc3e55",
- "js/ui/screens/battle.js": "0e3c89d206",
- "js/ui/screens/grow.js": "bce2287391",
+ "js/ui/screens/battle.js": "99b474e16a",
+ "js/ui/screens/grow.js": "49cba8384d",
  "js/ui/screens/home.js": "d37802f6d9",
  "js/ui/screens/hunger.js": "cb3a921acf",
  "js/ui/screens/intro.js": "23913e1a88",
@@ -120,10 +120,10 @@ const FILES = {
  "js/ui/screens/records.js": "2bf877515a",
  "js/ui/screens/title.js": "d71036996f",
  "js/ui/sheet.js": "00acc499f6",
- "js/ui/sheets/habit.js": "31f4cf7e8f",
+ "js/ui/sheets/habit.js": "dec38a8f1f",
  "js/ui/sheets/meal.js": "22e51a9ba5",
  "js/ui/sheets/weight.js": "7e25740d0e",
- "js/ui/show.js": "35558949a4",
+ "js/ui/show.js": "0b95492e25",
  "js/version.js": "d4bb6e4347",
  "manifest.webmanifest": "35c51d9a20"
 };
@@ -134,7 +134,9 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
   for (const k of old) { const c = await caches.open(k); const m = await c.match(key('__files.json')); if (m) Object.assign(prev, Object.fromEntries(Object.entries(await m.json()).map(([f, h]) => [f + '#' + h, c]))); }
   const todo = Object.entries(FILES); // 変わっていないファイルは前の版から写し、通信を減らす
   await Promise.all(Array.from({ length: 6 }, async () => {
-    for (let x; (x = todo.pop());) { const [f, h] = x; const hit = prev[f + '#' + h] && await prev[f + '#' + h].match(key(f)); if (hit) { await cache.put(key(f), hit); continue; } const r = await fetch(key(f), { cache: 'no-cache' }); if (!r.ok) throw new Error(`${f}: ${r.status}`); await cache.put(key(f), r); }
+    for (let x; (x = todo.pop());) { const [f, h] = x; const hit = prev[f + '#' + h] && await prev[f + '#' + h].match(key(f)); if (hit) { await cache.put(key(f), hit); continue; } const r = await fetch(key(f), { cache: 'no-cache' }); if (!r.ok) throw new Error(`${f}: ${r.status}`);
+      const buf = await r.clone().arrayBuffer(); const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 10); if (sum !== h) throw new Error(`${f}: 公開の途中で版が混ざっている`); // 次に開いたときにやり直す
+      await cache.put(key(f), r); }
   }));
   await cache.put(key('__files.json'), new Response(JSON.stringify(FILES))); if (!old.length) await self.skipWaiting();
 })()));

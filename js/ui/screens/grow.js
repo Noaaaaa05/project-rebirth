@@ -13,7 +13,7 @@ import { TITLES, MILESTONES } from '../../data/titles.js';
 import { FORMS } from '../../data/world.js';
 import { equip, unequip, enhance, enhCost, reroll, REROLL_COST, toggleLock, salvage, salvageGain, isOn, slotOf, equipBest, powerWith } from '../../game/equipment.js';
 import { claimMilestone, openMilestones, nextMilestone } from '../../game/rewards.js';
-import { say, warn, toast, showReward, enqueue } from '../show.js';
+import { say, warn, toast, showReward, enqueueFirst } from '../show.js';
 import { sfx } from '../../audio/sound.js';
 let tab = 'stats', filt = 'all', melt = null;
 const TABS = () => [['stats', '能力'], ['marks', '刻印'], ['gear', '装備', [...S.items.values()].some((i) => i.isNew)], ['titles', '称号'], ['sky', '星空', openMilestones().length > 0]];
@@ -53,7 +53,7 @@ on('gtab', (b, d) => { tab = d.k; melt = null; const s = app.screen; s.view = ta
 on('gfilt', (b, d) => { filt = d.k; draw(app.screen.root); }); on('slot', (b, d) => { filt = d.slot; draw(app.screen.root); if (![...S.items.values()].some((i) => slotOf(i) === filt)) say(`${SLOTS[filt].name}はまだ持っていません`, 'info'); });
 on('best', () => { const p = calcStats().power; if (equipBest()) { sfx('equip'); toast(`<b>最強装備にした</b><span>戦闘力 ${fmt(p)} から ${fmt(calcStats().power)}</span>`, { ic: 'sword', cls: 'gold' }); } else say('今の装備が最強です', 'sword'); });
 on('title', (b, d) => { tx((t) => { S.game.title = d.k; t.kv('game'); }); sfx('equip'); });
-on('mile', (b, d) => { const m = MILESTONES.find((x) => x.n === +d.n); const r = tx((t) => claimMilestone(t, m.n)); if (r) enqueue(() => showReward({ title: m.name, text: `記録した日が累計${m.n}日になりました。ここまでの歩みは消えません。`, reward: r })); });
+on('mile', (b, d) => { const m = MILESTONES.find((x) => x.n === +d.n); const r = tx((t) => claimMilestone(t, m.n)); if (r) enqueueFirst(() => showReward({ title: m.name, text: `記録した日が累計${m.n}日になりました。ここまでの歩みは消えません。`, reward: r })); });
 on('meltStart', () => { melt = new Set(); draw(app.screen.root); }); on('meltEnd', () => { melt = null; draw(app.screen.root); });
 on('meltPick', (b, d) => { melt.has(d.id) ? melt.delete(d.id) : melt.add(d.id); draw(app.screen.root); });
 on('meltAuto', () => { for (const i of S.items.values()) if (!isOn(i) && !i.lock && !i.enh && (i.rar === 'N' || i.rar === 'R')) melt.add(i.id); draw(app.screen.root); });
