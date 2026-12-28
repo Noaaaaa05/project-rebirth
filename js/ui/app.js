@@ -17,7 +17,7 @@ export async function go(name, arg) {
   s.root = root; root.innerHTML = s.html?.(arg) ?? '';
   const swap = () => { old?.remove(); ui.prepend(root); void root.offsetWidth; root.classList.add('in'); };
   $('#app').dataset.on = name; nav(!!s.nav, name); bgm(s.bgm ?? 'home');
-  const staged = s.stage?.(arg); swap(); s.mount?.(root, arg); await staged;
+  const staged = s.stage?.(arg); swap(); s.mount?.(root, arg, staged); await staged;
 }
 /** 今の画面が必要とする場面へ戻す(割り込み演出のあとに使う)。 */
 export const restage = () => app.screen?.stage?.(app.arg, true);

@@ -18,7 +18,7 @@ const fatal = (t, d = '') => { $('#layers').append(el(`<div class="fatal"><p><b>
 async function boot() {
   try { await load(); } catch (e) { console.error(e); fatal(e.code === 'NEWER' ? 'アプリの更新が必要です' : 'セーブデータを開けませんでした', e.code === 'NEWER' ? e.message : 'ほかの画面で開いていたら閉じてください。プライベートブラウズでは保存できないため、通常の画面で開いてください。'); return; }
   const c = $('#stage'); try { app.stage = new Stage(c); } catch (e) { console.error(e); fatal('画面の描画を始められませんでした', '端末を再起動するか、ブラウザを最新の版に更新してください。'); return; }
-  const st = app.stage; st.setLight(S.settings.light); st.add('title', new TitleScene(st)); st.add('home', new HomeScene(st)); st.add('camp', new CampScene(st)); st.add('battle', new BattleScene(st));
+  const st = app.stage; st.setLight(S.settings.light); st.add('title', new TitleScene(st)); st.add('home', new HomeScene(st)); st.add('camp', new CampScene(st)); st.add('battle', () => new BattleScene(st));
   app.day = today(); await go('title'); $('#app').classList.add('ready');
   st.gl.load(`hero/front${S.game.form}`); st.gl.load('bg/home'); // タイトルを見ている間に次の場面を用意する
   watch(); worker();

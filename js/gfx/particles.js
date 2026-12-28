@@ -19,7 +19,7 @@ export class Particles {
     for (const q of this.p) {
       if (q.t < 0) continue;
       const k = q.t / q.life; const f = k < q.inn ? k / q.inn : 1 - (k - q.inn) / (1 - q.inn); const s = q.s0 + (q.s1 - q.s0) * k;
-      gl.fx(q.cell, q.x + ox, q.y + oy, s * q.str, s, { a: q.a * f, c: q.c, add: q.add, rot: q.align ? Math.atan2(q.vy, q.vx) : q.rot });
+      gl.fx(q.cell, q.x + ox, q.y + oy, s * q.str, s, { a: q.a * f, c: q.c, add: q.add, sqz: q.sqz, rot: q.align ? Math.atan2(q.vy, q.vx) : q.rot });
     }
   }
 }

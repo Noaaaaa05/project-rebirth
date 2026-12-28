@@ -186,16 +186,102 @@ export class CampScene extends Scene {
 /** 戦闘。敵を奥、主人公の背中を手前に置き、見上げる構図にする。 */
 export class BattleScene extends Scene {
   constructor(st) { super(st); this.ps = new Particles(420); this.fast = true; this.speed = 1; this.onNumber = () => {}; }
-  async enter({ form, bg, enemy, elem }) {
-    this.form = form; this.bg = bg; this.elem = elem; this.sl = []; this.dimv = 0; this.cut = 0; this.h = { x: 0, y: 0, s: 1, flash: 0, a: 1, fc: [1, 1, 1] }; this.ghost = []; this.setEnemy(enemy); this.e.a = 0; this.embers = bg === 'throne'; this.lines = 0;
-    const g = this.gl; await Promise.all([`bg/${bg}`, `hero/back${form}`, `hero/back${form}.map`, `enemy/${ENEMIES[enemy].art}`, `enemy/${ENEMIES[enemy].art}.map`, 'fx/atlas'].map((n) => g.load(n).p)); g.load('hero/strike');
+  async enter({ form, bg, enemy, enemies, elem }) {
+    this.form = form; this.bg = bg; this.elem = elem;
+    this.sl = []; this.ghost = []; this.dimv = 0; this.cut = 0; this.zoom = 0;
+    this.h = { x: 0, y: 0, s: 1, flash: 0, a: 1, fc: [1, 1, 1], pose: 'idle' };
+    this.embers = bg === 'throne';
+    this.foes = new Map();
+    this.poses = new Map();
+    this.setEnemy(enemy);
+    // 読み込みに失敗した画像を描画ループで要求し続けない。全WAVEを事前に確定する。
+    const need = async name => {
+      let timer;
+      try {
+        const t = await Promise.race([this.gl.load(name).p, new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(name)), 8000);
+        })]);
+        if (!t.ok || this.closed) throw new Error(name);
+        return name;
+      } finally { clearTimeout(timer); }
+    };
+    const prefix = `duel/${form}-`;
+    const prepare = async key => {
+      const art = ENEMIES[key].art;
+      const name = await need('enemy/' + art).catch(err => {
+        if (this.closed) throw err;
+        return need('duel/' + art);
+      });
+      this.foes.set(key, name);
+    };
+    await Promise.all([
+      ...[...new Set(enemies)].map(prepare),
+      ...['idle','wind','dash','slash','guard','evade','ult','win'].map(async pose => {
+        try { this.poses.set(pose, await need(prefix + pose)); }
+        catch (e) { if (pose === 'idle') throw e; }
+      }),
+      need('bg/' + bg), need('fx/atlas'),
+      need('hero/strike').catch(() => { this.noCut = true; }),
+      ...(form >= 3 ? ['fx/circle_i','fx/circle_o'].map(need) : []),
+      ...(form === 4 ? [need('duel/blade')] : []),
+    ]);
+    this.ready = !this.closed;
   }
-  leave() { this.gl.free('bg/forest'); this.gl.free('bg/throne'); this.gl.free('enemy/'); this.gl.free('hero/back'); this.gl.free('hero/strike'); }
-  preload(k) { this.gl.load('enemy/' + ENEMIES[k].art); this.gl.load(`enemy/${ENEMIES[k].art}.map`); }
-  setEnemy(k) { this.ek = k; this.ed = ENEMIES[k]; this.e = { x: 0, y: 0, s: 1, flash: 0, a: 1, dis: 0, rage: 0, charge: 0, fc: [1, 1, 1] }; }
-  async appear() { const e = this.e; await Promise.all([this.gl.load('enemy/' + this.ed.art).p, this.gl.load(`enemy/${this.ed.art}.map`).p]); e.y = -26; const [x, y] = this.ec(); this.ps.burst(26, (i, r) => ({ x: x + r(-120, 120), y: y + r(-40, 160), vx: r(-40, 40), vy: r(-60, 10), life: r(0.6, 1.4), s0: r(50, 130), s1: 160, cell: CELL.smoke, c: this.embers ? [0.5, 0.2, 0.12] : [0.32, 0.22, 0.55], a: 0.5, vr: r(-1, 1) })); if (this.ed.boss) { this.shake(12); this.flash(0.35, [1, 0.5, 0.2]); } await this.tween(this.ed.boss ? 1.1 : 0.5, (k) => { e.a = k; e.y = -26 * (1 - k); e.dark = 1 - k; }); }
-  ec() { const H = this.H; return [this.W / 2 + this.e.x, H * (this.ed.boss ? 0.425 : 0.385) + this.e.y]; }
-  hc() { return [this.W * 0.40 + this.h.x, this.H * 0.735 + this.h.y]; }
+  leave() {
+    this.closed = true;
+    for (const key of ['bg/' + this.bg, 'enemy/', 'duel/', 'hero/strike']) this.gl.free(key);
+  }
+  setEnemy(k) {
+    this.ek = k; this.ed = ENEMIES[k];
+    this.e = { x: 0, y: 0, s: 1, flash: 0, a: 1, dis: 0, rage: 0, charge: 0, fc: [1, 1, 1] };
+  }
+  async appear() {
+    const e = this.e;
+    const [x, y] = this.ec();
+    this.ps.burst(15, (i,r) => ({ x:x+r(-90,90), y:y+70, vy:r(-70,-12),
+      life:r(0.5,1), s0:r(40,90), s1:120, cell:CELL.smoke, c:rgb(ELEMENTS[this.ed.elem].color), a:0.23 }));
+    if (this.ed.boss) { this.shake(9); this.flash(0.24, [1, 0.5, 0.2]); }
+    // 不透明度は常に1のまま、接近と着地で出現を表す。
+    await this.tween(this.ed.boss ? 0.85 : 0.42, k => {
+      e.s = 0.85 + 0.15*k; e.y = -10*(1-k); e.dark = 0.35*(1-k);
+    });
+  }
+  get reduced() { return this.st.light || this.st.calm; }
+  get span() { return this.floor - this.ceiling; }
+  get floor() { return this.H - (this.bottom ?? 154); }
+  get ceiling() { return this.top ?? 138; }
+  ec() {
+    const x = this.ed.boss ? 0.535 : this.ed.elite ? 0.575 : 0.604;
+    return [this.W*x + this.e.x, this.ceiling + this.span*0.244 + this.e.y];
+  }
+  get height() { return Math.min(this.W*0.755, this.span*0.495); }
+  hc() { return [this.W*0.345 + this.h.x, this.floor - this.height*0.5 + this.h.y]; }
+  land() {
+    const [x] = this.hc();
+    this.ps.add({x, y:this.floor-7, life:0.32, s0:18, s1:this.W*0.75, cell:CELL.ring, c:[0.38,0.74,1], a:0.62, sqz:0.16});
+    this.ps.burst(9,(i,r)=>({x:x+r(-60,60), y:this.floor-7, vx:r(-85,85), vy:r(-130,-15), g:360, life:0.38, s0:6, s1:0, cell:CELL.shard}));
+  }
+  async evade() {
+    const h = this.h;
+    h.pose = 'evade';
+    await this.tween(0.36,k=>{
+      h.x = -this.W*0.06*Math.sin(k*Math.PI);
+      h.y = -26*Math.sin(k*Math.PI);
+      this.trail();
+    },ease.io);
+    h.pose = 'idle'; this.land();
+  }
+  async victory() {
+    this.h.pose = 'win';
+    this.land();
+    await this.wait(0.64);
+  }
+  trail() {
+    if (this.reduced || this.ghost.length >= 5) return;
+    const [x,y] = this.hc();
+    this.ghost.push({x,y,pose:this.h.pose,s:this.h.s,t:0});
+  }
+
   update(dt) {
     const { W, H } = this; const lt = this.st.light ? 0.3 : 1; this.ps.scale = this.st.light ? 0.45 : 1;
     if (Math.random() < dt * 9 * lt) this.ps.add({ x: R(0, W), y: this.embers ? H * R(0.5, 0.9) : R(-10, H * 0.5), vx: R(-14, 14), vy: this.embers ? R(-60, -20) : R(14, 34), life: R(3, 6), s0: R(3, 8), s1: 2, c: this.embers ? [1, 0.55, 0.2] : [0.72, 0.68, 0.9], a: 0.6, wob: 1.5, inn: 0.3 });
@@ -204,21 +290,76 @@ export class BattleScene extends Scene {
     for (const u of [this.h, this.e]) u.flash *= Math.exp(-dt * 12); for (const q of this.ghost) q.t += dt; this.ghost = this.ghost.filter((q) => q.t < 0.3);
   }
   draw(g) {
-    const { W, H, t, e, h } = this; const el = rgb(ELEMENTS[this.ed.elem].color);
-    this.cover('bg/' + this.bg, 0.5, H * 0.5, { z: 1.05, dx: Math.sin(t * 0.2) * 4, c: [1 - this.dimv * 0.8, 1 - this.dimv * 0.8, 1 - this.dimv * 0.7] });
-    const [ex, ey] = this.ec(); const T = g.load('enemy/' + this.ed.art); const eh = Math.min(W * 1.0, H * 0.46) * this.ed.size * e.s, ew = eh * (T.w / T.h || 1); const bob = this.ed.boss ? Math.sin(t * 0.9) * 4 : Math.sin(t * 1.5) * 7;
-    g.fx(CELL.glow, ex, ey, ew * 1.5, eh * 1.25, { a: (0.34 + e.charge * 0.4) * e.a, c: e.charge > 0 ? [1, 0.36, 0.2] : el, add: 1 }); g.fx(CELL.glow, ex, ey + eh * 0.47, ew * 0.95, eh * 0.16, { a: 0.6 * e.a * (1 - e.dis), c: [0.01, 0, 0.03] });
-    const nm = 'enemy/' + this.ed.art; const eo = { t: t + 3, sway: this.ed.art === 'moth' ? 0.03 : 0.013, breath: 0.004, em: 0.25 + 0.3 * Math.sin(t * 2.4) + e.rage * 0.6 + e.charge, emc: el, a: e.a, flash: e.flash, fc: e.fc, dis: e.dis, dark: e.dark ?? 0, tint: e.charge > 0 ? [1.15, 0.85, 0.82] : undefined };
-    if (!this.st.light && (e.rage > 0 || e.charge > 0)) g.puppet(nm, ex - ew / 2 + this.ox, ey - eh / 2 + bob + this.oy, ew, eh, { mode: 1, t, emc: [1, 0.35, 0.15], a: (e.rage * 0.7 + e.charge) * e.a * (1 - e.dis) });
-    g.puppet(nm, ex - ew / 2 + this.ox, ey - eh / 2 + bob + this.oy, ew, eh, eo);
-    for (const s of this.sl) if (s.back) this.#slash(g, s);
-    const hh = H * 0.40, u = hh / 1240; /* 原画の画布: 体 1060×1240、余白 左170 右230 上70 */ const drawH = (x, y, s, o) => g.puppet(`hero/back${this.form}`, x - (1060 * 0.45 + 170) * u * s + this.ox, y - (620 + 70) * u * s + this.oy, 1460 * u * s, 1310 * u * s, { t, sway: 0.016, breath: 0.004, em: 0.35 + 0.2 * Math.sin(t * 3), emc: rgb(ELEMENTS[this.elem].color), ...o });
-    for (const q of this.ghost) drawH(q.x, q.y, q.s, { a: (1 - q.t / 0.3) * 0.5, flash: 0.85, fc: [0.35, 0.65, 1] });
-    const [hx, hy] = this.hc(); drawH(hx, hy, h.s, { a: h.a, flash: h.flash, fc: h.fc });
-    for (const s of this.sl) if (!s.back) this.#slash(g, s);
+    if (!this.ready) return;
+    const { W, H, e, h } = this;
+    const t = this.st.calm ? 0 : this.t;
+    const el = rgb(ELEMENTS[this.ed.elem].color);
+    const zoom = this.reduced ? 0 : this.zoom;
+    const bg = g.load('bg/' + this.bg);
+    const z = Math.max(W/bg.w, H/bg.h)*(1.06+zoom*0.09);
+    g.quad(bg,W/2+this.ox+Math.sin(t*0.2)*4,H/2+this.oy,bg.w*z,bg.h*z,
+      { c:[0.78-this.dimv*0.55,0.80-this.dimv*0.55,0.88-this.dimv*0.60] });
+    const [targetX,ey] = this.ec();
+    const nm = this.foes.get(this.ek);
+    const T = g.load(nm);
+    const big = this.ed.boss, elite = this.ed.elite;
+    const scale = Math.min(W*(big ? 0.88 : elite ? 0.78 : 0.72)/T.w,
+      this.span*(big ? 0.49 : elite ? 0.445 : 0.39)/T.h)*e.s*(1+zoom*0.075);
+    const ew = T.w*scale, eh = T.h*scale;
+    const ex = clamp(targetX,ew/2+2,W-ew/2-2);
+    const flies = ['crystal','moth','priest'].includes(this.ek);
+    const bob = Math.sin(t*1.9)*(flies ? 6 : 0.8);
+    const shadow = (x,y,w,a) => {
+      for (const [s,k] of [[1.35,0.55],[0.9,0.86]]) {
+        g.fx(CELL.glow,x+this.ox,y+this.oy,w*s,w*0.165*s,{a:a*k,c:[0.008,0.012,0.026],add:0});
+      }
+    };
+    shadow(ex,ey+eh*0.46+(flies?18:0),ew,e.a*(1-e.dis));
+    g.fx(CELL.glow, ex,ey,ew*1.45,eh*1.36,{a:(0.27+e.charge*0.35)*e.a, c:el, add:1});
+    const eo = {
+      mode:4, t:t+3, sway:this.ek === 'moth'?0.023:0.007, breath:0.005,
+      em:0.13+0.1*Math.sin(t*2.4)+e.rage*0.34+e.charge*0.35, emc:el,
+      a:e.a, flash:e.flash, fc:e.fc, dis:e.dis, dark:e.dark ?? 0,
+    };
+    g.puppet(nm,ex-ew/2+this.ox,ey-eh/2+bob+this.oy,ew,eh,eo);
+    for (const s of this.sl) if (s.back) this.#slash(g,s);
+    const [hx,hy] = this.hc();
+    const base = this.height;
+    const foot = hy + base*0.5*h.s;
+    shadow(hx,foot-5,base*0.82,h.a);
+    const aura = this.form === 4 ? [0.22,0.55,1] : [0.38,0.82,1];
+    if (this.form >= 3 && h.a && h.pose !== 'dash') {
+      const radius = Math.min(base*(this.form === 4 ? 0.48 : 0.355),hx-5);
+      const y = hy-base*0.07;
+      magic(g,hx,y,radius,t,this.reduced?0.23:0.48,aura,1);
+      if (this.form === 4) {
+        const sword = g.load('duel/blade');
+        for (const dir of [-1,1]) for (const j of [0,1]) {
+          const angle = dir*(0.39+j*0.34);
+          const hh = base*(0.40-j*0.06);
+          g.quad(sword,hx+Math.sin(angle)*radius*0.94,y-Math.cos(angle)*radius*0.87+4*Math.sin(t*1.7+j),
+            hh*sword.w/sword.h,hh,{rot:angle,a:0.95});
+        }
+      }
+    }
+    const drawH = (x,y,s,pose,o) => {
+      const name = this.poses.get(pose) ?? this.poses.get('idle');
+      const texture = g.load(name);
+      const ratio = {idle:1,guard:0.86,wind:1.02,slash:0.78,dash:0.86,ult:1.19,win:1,evade:0.56}[pose];
+      const height = Math.min(base*ratio,W*0.83*texture.h/texture.w)*s;
+      const width = height*texture.w/texture.h;
+      const left = clamp(x-width*0.5,3,W-width-3);
+      g.puppet(name,left+this.ox,y+base*0.5*s-height+this.oy,width,height,{
+        mode:3, t, sway:0.023, breath:0.004, em:0.22+0.13*Math.sin(t*3), emc:aura,...o,
+      });
+    };
+    for (const q of this.ghost) drawH(q.x,q.y,q.s,q.pose,{a:(1-q.t/0.3)*0.36,flash:0.75,fc:aura});
+    drawH(hx,hy,h.s,h.pose,{a:h.a,flash:h.flash,fc:h.fc});
+    for (const s of this.sl) if (!s.back) this.#slash(g,s);
     this.ps.draw(g);
-    if (this.cut > 0) this.#cutin(g);
+    if (this.cut>0 && !this.noCut) this.#cutin(g);
   }
+
   #slash(g, s) { if (s.t < 0) return; const k = s.t / s.life; const o = k < 0.35 ? ease.out(k / 0.35) : 1; const a = k < 0.35 ? 1 : 1 - (k - 0.35) / 0.65; const w = s.w * (0.6 + 0.4 * o); g.fx(CELL.slash, s.x, s.y, w, w * s.thin, { rot: s.rot + (o - 1) * 0.9, a, c: s.c, add: 1 }); g.fx(CELL.streak, s.x, s.y, w * 1.35 * o, w * 0.55, { rot: s.rot + 1.57, a: a * 0.9, c: [1, 1, 1], add: 1 }); }
   #cutin(g) {
     const { W, H, t } = this; const k = this.cut; const y = H * 0.40; const hh = W * 0.52 * Math.min(1, k * 1.2); g.rect(0, y - hh / 2, W, hh, [0.01, 0.015, 0.05], 0.92 * Math.min(1, k * 2)); const T = g.load('hero/strike'); if (T.ok) { const iw = W * 1.16, ih = iw * (T.h / T.w); const v = clamp(hh / ih, 0, 1); g.quad(T, W / 2 + (1 - ease.out(Math.min(1, k * 1.3))) * W * 0.5 - (k > 1 ? (k - 1) * 40 : 0), y, iw, ih * v, { uv: [0, 0.5 - v / 2, 1, 0.5 + v / 2], a: Math.min(1, k * 2) }); }
@@ -228,34 +369,67 @@ export class BattleScene extends Scene {
   addSlash(o) { this.sl.push({ t: 0, life: 0.34, thin: 0.95, c: [0.45, 0.76, 1], w: this.W * 0.9, rot: 0, ...o }); }
   sparks(x, y, n, c, v = 420) { this.ps.burst(n, (i, r) => { const a = r(0, 6.28), s = r(v * 0.25, v); return { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 3.4, g: 260, life: r(0.25, 0.8), s0: r(14, 40), s1: 6, cell: CELL.streak, align: true, str: 2, c: i % 3 ? c : [1, 1, 1] }; }); this.ps.add({ x, y, life: 0.28, s0: 40, s1: 230, cell: CELL.ring, c, a: 0.7, inn: 0.05 }); this.ps.add({ x, y, life: 0.2, s0: 190, s1: 60, cell: CELL.glow, c: [1, 1, 1], a: 0.8, inn: 0.05 }); }
   async heroHit(ev, big) {
-    const h = this.h, e = this.e; const c = rgb(ELEMENTS[ev.elem].color).map((v) => v * 0.8 + 0.12); const first = ev.i === 0; const tx = this.W * 0.13, ty = -this.H * 0.17;
-    if (first) await this.tween(0.13, (k) => { h.x = tx * k; h.y = ty * k; h.s = 1 - 0.2 * k; if (!this.st.light) this.ghost.push({ x: this.hc()[0], y: this.hc()[1], s: h.s, t: 0 }); }, ease.in);
+    const h = this.h, e = this.e;
+    const c = rgb(ELEMENTS[ev.elem].color).map(v => v*0.8+0.12);
+    const tx = this.W*0.105, ty = -this.span*0.265;
+    h.pose = 'wind';
+    await this.wait(ev.i === 0 ? 0.105 : 0.07);
+    if (ev.i === 0) {
+      h.pose = 'dash';
+      await this.tween(0.16,k=>{
+        h.x = tx*k; h.y = ty*k-16*Math.sin(k*Math.PI); h.s = 1-0.16*k;
+        this.trail();
+      },ease.in);
+    }
+    h.pose = 'slash';
+    if (ev.crit && !this.reduced) {
+      this.zoom = 1;
+      this.freeze = 0.065;
+    }
     const [ex, ey] = this.ec(); const rot = [-0.6, 0.7, -2.2, 2.5][(ev.i + (Math.random() * 4 | 0)) % 4] + R(-0.2, 0.2); this.addSlash({ x: ex + R(-16, 16), y: ey + R(-24, 24), rot, c, w: this.W * (big ? 1.25 : ev.crit ? 1.05 : 0.86) * Math.min(1.3, this.ed.size) });
     if ((big || ev.crit || ev.skill === 'counter') && !this.st.light && !this.st.calm) {
       this.addSlash({ x: ex, y: ey, rot: rot + 1.45, c: [0.9, 0.83, 1], w: this.W, life: 0.28 });
       this.ps.add({ x: ex, y: ey, life: 0.38, s0: 30, s1: this.W * 1.55, cell: CELL.ring, c, a: 0.85, inn: 0.06 });
-      if (ev.crit) await this.wait(0.065);
+      this.tween(0.35, k => { this.zoom = 1-k; });
     }
-    this.sparks(ex, ey, ev.crit ? 24 : 13, c, ev.crit ? 620 : 420); e.flash = ev.crit ? 0.95 : 0.7; this.shake(ev.crit ? 9 : 4); if (ev.crit) this.flash(0.16, [0.8, 0.92, 1]);
+    this.sparks(ex, ey, ev.crit ? 24 : 13, c, ev.crit ? 620 : 420); e.flash = ev.crit ? 0.58 : 0.39; this.shake(ev.crit ? 9 : 4); if (ev.crit) this.flash(0.16, [0.8, 0.92, 1]);
     this.onNumber(ex + R(-46, 46), ey - 30 + R(-26, 20), ev); this.tween(0.09, (k) => { e.x = R(-5, 5) * (1 - k); e.y = -10 * k; e.s = 1 - 0.03 * k; }).then(() => this.tween(0.16, (k) => { e.y = -10 * (1 - k); e.s = 0.97 + 0.03 * k; e.x = 0; }));
-    await this.wait(ev.n > 1 ? 0.12 : 0.18); if (ev.i === ev.n - 1 || e.dead) { this.tween(0.2, (k) => { h.x = tx * (1 - k); h.y = ty * (1 - k); h.s = 0.8 + 0.2 * k; }, ease.io); await this.wait(0.12); }
+    await this.wait(ev.n > 1 ? 0.115 : 0.185);
+    if (ev.i === ev.n - 1 || !ev.hp) {
+      h.pose = 'guard';
+      await this.tween(0.17,k=>{
+        h.x = tx*(1-k); h.y = ty*(1-k)-18*Math.sin(Math.PI*k); h.s = 0.84+0.16*k;
+      },ease.io);
+      h.pose = 'idle';
+      this.land();
+    }
   }
   async ult(ev) {
-    const h = this.h, e = this.e; const [ex, ey] = this.ec(); this.tween(0.2, (k) => { this.dimv = k; }); await this.tween(0.22, (k) => { this.cut = k; }); await this.tween(0.52, (k) => { this.cut = 1 + k; }, ease.lin); await this.tween(0.12, (k) => { this.cut = 2 * (1 - k) * 0.4; }); this.cut = 0;
-    await this.tween(0.12, (k) => { h.x = this.W * 0.13 * k; h.y = -this.H * 0.2 * k; h.s = 1 - 0.25 * k; this.ghost.push({ x: this.hc()[0], y: this.hc()[1], s: h.s, t: 0 }); }, ease.in); h.a = 0;
+    const h = this.h, e = this.e; h.pose = 'ult'; const [ex, ey] = this.ec(); this.tween(0.2, (k) => { this.dimv = k; }); await this.tween(0.22, (k) => { this.cut = k; }); await this.tween(0.52, (k) => { this.cut = 1 + k; }, ease.lin); await this.tween(0.12, (k) => { this.cut = 2 * (1 - k) * 0.4; }); this.cut = 0;
+    h.pose = 'dash';
+    await this.tween(0.12, (k) => { h.x = this.W * 0.13 * k; h.y = -this.H * 0.2 * k; h.s = 1 - 0.25 * k; this.trail(); }, ease.in); h.a = 0;
     for (let i = 0; i < 6; i++) { this.addSlash({ x: ex + R(-50, 50), y: ey + R(-60, 60), rot: R(0, 6.28), c: i % 2 ? [0.45, 0.76, 1] : [0.72, 0.6, 1], w: this.W * R(0.8, 1.3), life: 0.3 }); e.flash = 0.5; this.shake(6); await this.wait(0.07); }
     await this.wait(0.14); this.flash(0.9, [0.9, 0.96, 1]); this.shake(24); this.addSlash({ x: ex, y: ey, rot: -0.9, c: [0.7, 0.9, 1], w: this.W * 2, life: 0.6 }); this.sparks(ex, ey, 60, [0.55, 0.84, 1], 900); for (let i = 0; i < 3; i++) this.ps.add({ x: ex, y: ey, life: 0.7, t: -i * 0.08, s0: 40, s1: this.W * 2.6, cell: CELL.ring, c: [0.6, 0.86, 1], a: 0.9, inn: 0.05 });
-    e.flash = 1; this.onNumber(ex, ey - 40, { ...ev, ult: true }); this.tween(0.4, (k) => { e.x = Math.sin(k * 30) * 12 * (1 - k); }); h.a = 1; h.x = 0; h.y = 0; h.s = 1; this.tween(0.5, (k) => { this.dimv = 1 - k; }); await this.wait(0.5);
+    e.flash = 1; this.onNumber(ex, ey - 40, { ...ev, ult: true }); this.tween(0.4, (k) => { e.x = Math.sin(k * 30) * 12 * (1 - k); }); h.a = 1; h.x = 0; h.y = 0; h.s = 1; h.pose = 'slash'; this.land(); this.tween(0.5, (k) => { this.dimv = 1 - k; }); await this.wait(0.5); h.pose = 'idle';
   }
   async enemyHit(ev) {
     const h = this.h, e = this.e; const c = rgb(ELEMENTS[this.ed.elem].color); const heavy = ev.skill === 'heavy';
-    if (ev.i === 0) { if (heavy) await this.tween(0.22, (k) => { e.s = 1 + 0.1 * k; e.y = -24 * k; }); await this.tween(0.12, (k) => { e.y = (heavy ? -24 : 0) + 74 * k; e.s = 1 + 0.16 * k; }, ease.in); }
-    const [hx, hy] = this.hc(); if (ev.skill === 'cast') { this.ps.burst(26, (i, r) => ({ x: hx + r(-70, 70), y: hy + r(-110, 60), vx: r(-60, 60), vy: r(-160, -20), life: r(0.4, 1), s0: r(20, 50), s1: 0, cell: CELL.flame, c, a: 0.8 })); } else for (let i = 0; i < (ev.skill === 'claw' || ev.skill === 'bite' ? 3 : 1); i++) this.addSlash({ x: hx + (i - 1) * 26, y: hy - 30 + i * 6, rot: 0.5 + ev.i * 1.7, c: heavy ? [1, 0.45, 0.25] : c, w: this.W * (heavy ? 1.3 : 0.62), thin: heavy ? 1 : 0.7 });
+    if (ev.i === 0) { if (heavy) await this.tween(0.22, (k) => { e.s = 1 + 0.1 * k; e.y = -24 * k; }); await this.tween(0.12, (k) => { e.y = (heavy ? -24 : 0) + 74 * k; e.s = 1 + (this.ed.boss ? 0.08 : 0.16) * k; }, ease.in); }
+    const [hx, hy] = this.hc();
+    h.pose = 'guard';
+    if (this.ek === 'armor' || this.ek === 'crystal') {
+      for (let i=-2; i<=2; i++) this.addSlash({x:hx+i*26,y:hy-42,rot:i*0.13,w:240,c,thin:0.32});
+    } else if (this.ek === 'priest') {
+      this.ps.add({x:hx,y:hy,life:0.52,s0:360,s1:24,cell:CELL.ring,c,a:0.95});
+    } else if (this.ek === 'boss') {
+      this.ps.burst(20,(i,r)=>({x:hx+r(-80,80),y:hy+70,vy:r(-340,-80),life:0.6,s0:55,s1:0,cell:CELL.flame,c}));
+    }
+    if (ev.skill === 'cast') { this.ps.burst(26, (i, r) => ({ x: hx + r(-70, 70), y: hy + r(-110, 60), vx: r(-60, 60), vy: r(-160, -20), life: r(0.4, 1), s0: r(20, 50), s1: 0, cell: CELL.flame, c, a: 0.8 })); } else for (let i = 0; i < (ev.skill === 'claw' || ev.skill === 'bite' ? 3 : 1); i++) this.addSlash({ x: hx + (i - 1) * 26, y: hy - 30 + i * 6, rot: 0.5 + ev.i * 1.7, c: heavy ? [1, 0.45, 0.25] : c, w: this.W * (heavy ? 1.3 : 0.62), thin: heavy ? 1 : 0.7 });
     this.sparks(hx, hy - 20, heavy ? 30 : 10, heavy ? [1, 0.5, 0.25] : c, heavy ? 700 : 360); h.flash = 0.75; h.fc = [1, 0.4, 0.4]; this.shake(heavy ? 18 : 6); if (heavy) this.flash(0.4, [1, 0.45, 0.25]); this.onNumber(hx + R(-30, 40), hy - 90, ev); this.tween(0.08, (k) => { h.y = 16 * k; h.x = -8 * k; }).then(() => this.tween(0.18, (k) => { h.y = 16 * (1 - k); h.x = -8 * (1 - k); }));
-    if (ev.i === ev.n - 1) this.tween(0.24, (k) => { e.y = 74 * (1 - k); e.s = 1.16 - 0.16 * k; }, ease.io); await this.wait(ev.n > 1 ? 0.14 : 0.24);
+    if (ev.i === ev.n - 1) this.tween(0.24, (k) => { e.y = 74 * (1 - k); e.s = 1 + (this.ed.boss ? 0.08 : 0.16) * (1-k); }, ease.io); await this.wait(ev.n > 1 ? 0.14 : 0.24); h.pose = 'idle';
   }
   async die() { const e = this.e; e.dead = true; e.charge = 0; { const h = this.h, x0 = h.x, y0 = h.y, s0 = h.s; if (x0 || y0) this.tween(0.25, (k) => { h.x = x0 * (1 - k); h.y = y0 * (1 - k); h.s = s0 + (1 - s0) * k; }, ease.io); } const [x, y] = this.ec(); const c = rgb(ELEMENTS[this.ed.elem].color); if (this.ed.boss) { for (let i = 0; i < 6; i++) { this.sparks(x + R(-110, 110), y + R(-150, 130), 18, [1, 0.6, 0.3], 600); this.shake(10); e.flash = 0.7; await this.wait(0.18); } this.flash(1); this.shake(26); } this.ps.burst(60, (i, r) => ({ x: x + r(-110, 110), y: y + r(-130, 130), vx: r(-60, 60), vy: r(-170, -20), life: r(0.7, 2), s0: r(5, 18), s1: 0, c: i % 3 ? c : [1, 0.9, 0.7], cell: i % 5 ? CELL.glow : CELL.star })); await this.tween(this.ed.boss ? 1.7 : 0.75, (k) => { e.dis = 0.02 + k * 1.02; }, ease.lin); e.a = 0; }
-  async lose() { const h = this.h; await this.tween(0.9, (k) => { h.y = 60 * k; h.a = 1 - 0.55 * k; this.dimv = 0.7 * k; }); }
+  async lose() { const h = this.h; h.pose = 'guard'; await this.tween(0.9, (k) => { h.y = 60 * k; h.a = 1 - 0.55 * k; this.dimv = 0.7 * k; }); }
   heal() { const [x, y] = this.hc(); this.ps.burst(34, (i, r) => ({ x: x + r(-70, 70), y: y + r(-40, 110), vy: r(-190, -60), life: r(0.6, 1.4), s0: r(6, 16), s1: 0, c: i % 2 ? [0.5, 1, 0.8] : [0.6, 0.86, 1], cell: i % 3 ? CELL.glow : CELL.star })); this.h.flash = 0.4; this.h.fc = [0.6, 1, 0.86]; return this.wait(0.35); }
   charge(v) { return this.tween(0.3, (k) => { this.e.charge = v ? k : 1 - k; }); }
   async phase() { this.shake(16); this.flash(0.6, [1, 0.4, 0.15]); const [x, y] = this.ec(); for (let i = 0; i < 3; i++) this.ps.add({ x, y, life: 0.8, t: -i * 0.12, s0: 60, s1: this.W * 2.4, cell: CELL.ring, c: [1, 0.5, 0.25], a: 0.8, inn: 0.05 }); this.tween(0.6, (k) => { this.e.rage = k; }); await this.wait(0.8); }

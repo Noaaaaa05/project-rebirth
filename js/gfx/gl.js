@@ -28,10 +28,17 @@ void main(){
     s=max(hair,coat);
     p.y+=breath*sin(t*1.55)*smoothstep(.17,.27,p.y)*(1.-smoothstep(.38,.65,p.y))*(1.-smoothstep(.19,.42,edge));
   }
+  if(mode==3){
+    float hair=(1.-smoothstep(.05,.19,p.y))*(1.-smoothstep(.09,.22,abs(p.x-.5)));
+    float coat=smoothstep(.38,.67,p.y)*(1.-smoothstep(.78,.97,p.y))*(1.-smoothstep(.18,.56,p.x));
+    s=max(.36*hair,coat);
+  }
+  if(mode==4) s=(1.-smoothstep(.68,.95,p.y))*(.45+abs(p.x-.5));
   float w=sin(t*1.25+p.y*7.+p.x*3.)*.62+sin(t*2.3+p.y*12.-p.x*4.)*.38;
-  p.x+=s*w*sway; p.y+=s*cos(t*1.1+p.x*9.)*sway*.3; if(mode!=2) p.y+=breath*sin(t*1.55)*smoothstep(.75,.18,p.y);
+  p.x+=s*w*sway; p.y+=s*cos(t*1.1+p.x*9.)*sway*.3; if(mode!=2) p.y+=breath*sin(t*1.55)*(1.-smoothstep(.18,.75,p.y));
   vec2 q=(p-box.xy)/box.zw; if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){ o=vec4(0.); return; }
   vec4 c=texture(tex,q); float e=texture(map,p).g;
+  if(mode>=3) e=clamp(max(c.b-c.r,c.r-c.g)*1.5,0.,1.)*smoothstep(.32,.9,max(c.b,c.r));
   c.rgb*=tint*(1.-dark*(1.-e*.8)); c.rgb+=emc*e*em*c.a;
   if(dis>0.){ float m=n(v*22.)*.6+n(v*60.)*.4; float x=smoothstep(dis-.10,dis+.01,m*.9+.06+(1.-v.y)*.10); float ed=x*(1.-smoothstep(dis,dis+.09,m*.9+.06+(1.-v.y)*.10)); c*=x; c.rgb+=emc*ed*2.2*c.a; }
   c.rgb=mix(c.rgb,fc*c.a,flash); c*=k.a; o=c; }`;
@@ -91,7 +98,7 @@ export class GL {
         if (this.tex.get(name) !== T) return T;
         T.img = img; if (!this.lost) this.#upload(T); return T;
       })();
-      T.p.catch(() => this.tex.delete(name));
+      T.p.catch(() => { if (this.tex.get(name) === T) this.tex.delete(name); });
     }
     return T;
   }
@@ -133,7 +140,7 @@ export class GL {
   rect(x, y, w, h, c, a = 1, add = 0) { this.quad(this.white, x, y, w, h, { ax: 0, ay: 0, c, a, add }); }
   /** なびく立ち絵。x,y は左上、w,h は全体の大きさ。 */
   puppet(name, x, y, w, h, o = {}) {
-    const T = this.load(o.tex ?? name), M = o.mode === 2 ? this.white : this.load(name + '.map'); if (!T.ok || !M.ok || (o.a ?? 1) <= 0.002) return;
+    const T = this.load(o.tex ?? name), M = o.mode >= 2 ? this.white : this.load(name + '.map'); if (!T.ok || !M.ok || (o.a ?? 1) <= 0.002) return;
     this.flush(); const gl = this.gl, { p, u } = this.pp; gl.useProgram(p);
     const m = o.mode === 1 ? 0.12 : 0.0;
     gl.uniform2f(u.view, this.w, this.h); gl.uniform1f(u.t, o.t ?? 0); gl.uniform1f(u.sway, o.sway ?? 0.012); gl.uniform1f(u.breath, o.breath ?? 0.0022); gl.uniform1f(u.flash, o.flash ?? 0); gl.uniform1f(u.dis, o.dis ?? 0);

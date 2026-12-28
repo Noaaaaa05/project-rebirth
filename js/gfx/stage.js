@@ -48,15 +48,18 @@ export class Stage {
   add(name, s) { this.scenes[name] = s; }
   /** 場面を切り替える。暗転を挟み、前の場面の動きを片づける。 */
   async go(name, arg, { fade = 0.28 } = {}) {
-    const next = this.scenes[name]; const tk = (this.token = (this.token ?? 0) + 1);
+    const entry = this.scenes[name]; const next = typeof entry === "function" ? entry() : entry; const tk = (this.token = (this.token ?? 0) + 1);
     if (this.scene && fade) await this.#fadeTo(1, fade);
     if (tk !== this.token) return;
     this.scene?.finishTweens(); this.scene?.leave(); this.scene = next; this.name = name; this.skipping = false;
-    await Promise.race([Promise.resolve(next?.enter(arg)).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+    // 戦闘では必須画像の準備を待つ。失敗や時間切れを開始許可として扱わない。
+    if (name === 'battle') await next.enter(arg);
+    else await Promise.race([Promise.resolve(next?.enter(arg)).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
     if (tk !== this.token) return;
     this.start(); await this.#fadeTo(0, fade || 0.2);
+    if (tk === this.token) return next;
   }
-  #fadeTo(v, d) { const a = this.fade; const t0 = performance.now(); return new Promise((ok) => { const f = () => { const k = Math.min(1, (performance.now() - t0) / 1000 / d); this.fade = lerp(a, v, k); if (k < 1 && !document.hidden) setTimeout(f, 16); else { this.fade = v; ok(); } }; f(); }); }
+  #fadeTo(v, d) { const token = this.token; const a = this.fade; const t0 = performance.now(); return new Promise((ok) => { const f = () => { if (token !== this.token) return ok(); const k = Math.min(1, (performance.now() - t0) / 1000 / d); this.fade = lerp(a, v, k); if (k < 1 && !document.hidden) setTimeout(f, 16); else { this.fade = v; ok(); } }; f(); }); }
   /** 画面が不透明な紙面で覆われている間は止める(電池対策)。 */
   hold(v) { if (this.held === v) return; this.held = v; v ? this.stop() : this.start(); }
   start() { if (!this.raf && !document.hidden && !this.held) { this.last = performance.now(); this.raf = requestAnimationFrame(this.#loop); } }
@@ -67,6 +70,7 @@ export class Stage {
     const el = now - this.last; if (el < 1000 / fps - 3) return; this.last = now;
     if (!s || this.gl.lost) return;
     const dt = Math.min(0.05, el / 1000) * (s.speed ?? 1);
+    if (s.freeze > 0) { s.freeze -= dt; return; }
     s.tick(dt); const g = this.gl; g.begin(); s.draw(g);
     if (s.flashA > 0.01) g.rect(0, 0, this.w, this.h, s.flashC, s.flashA, 0);
     if (this.fade > 0.003) g.rect(0, 0, this.w, this.h, [0.015, 0.018, 0.04], this.fade);
